@@ -1,0 +1,197 @@
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; font-style: normal; font-display: swap;
+  src: url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url("fonts/instrument-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 500; font-style: normal; font-display: swap;
+  src: url("fonts/instrument-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url("fonts/instrument-sans-latin-600-normal.woff2") format("woff2"); }
+  :root {
+    /* Charte Ma Rennes */
+    --marine: #1A365D;     /* structure : titres, bouton actif, bordures de rubriques */
+    --brique: #C53030;     /* action et temps fort : boutons principaux, « Ce soir » */
+    --ardoise: #4A6B82;    /* soutien : boutons secondaires, sous-titres, métadonnées */
+    --creme: #F7F4EF;      /* surface légèrement chaude */
+    --blanc: #FFFFFF;
+    --ink: var(--marine);
+    --ink-2: var(--ardoise);
+    --brume: var(--creme);
+    --ligne: #E4DED4;
+    --vilaine: var(--brique);
+    --ombre: 26,54,93;     /* marine en rgb, pour les ombres */
+    --vis: 168px;          /* hauteur visible du panneau */
+    --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --texte: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { font: 15px/1.4 var(--texte); color: var(--ink); background: var(--brume); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--vilaine); outline-offset: 2px; }
+
+  #map { position: fixed; inset: 0; z-index: 0; background: #E9E5DC; }
+  .leaflet-bottom { bottom: var(--vis); transition: bottom .28s ease; }
+  .leaflet-control-attribution { font-size: 10px; }
+
+  /* ---- Haut : marque + période + thèmes ---- */
+  #haut { position: fixed; z-index: 500; left: 0; right: 0; top: 0;
+          padding: calc(10px + env(safe-area-inset-top)) 10px 0; pointer-events: none; }
+  #haut > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+  #haut > * { pointer-events: auto; }
+  .bandeau { background: var(--blanc); border-radius: 18px; overflow: hidden;
+             box-shadow: 0 6px 24px rgba(var(--ombre),.16); }
+  /* Bandeau de marque : mot-symbole à gauche, silhouette de Rennes qui se pose sur le filet marine */
+  .entete { display: flex; align-items: flex-end; gap: 14px; padding: 12px 14px 0 16px; border-bottom: 4px solid var(--marine); }
+  #colonne { display: contents; }   /* mobile : la colonne n'existe pas, haut et panneau flottent sur la carte */
+  .logo-pic { display: block; flex: none; align-self: center; margin-bottom: 8px; }
+  .logo { display: block; height: 28px; width: auto; }
+  .rub { display: none; }
+  .leaflet-control-zoom { display: none; }
+  .silhouette { flex: 1; min-width: 0; height: 46px; background: url("img/silhouette-rennes.png") left bottom / auto 100% no-repeat; }
+  .periodes { display: flex; gap: 5px; padding: 10px 10px 12px; align-items: center; }
+  .periodes button { border: 1.5px solid var(--ardoise); background: var(--blanc); padding: 6px 9px; border-radius: 999px; font-weight: 600; font-size: .84rem; white-space: nowrap; color: var(--ardoise); }
+  .periodes button:hover { background: var(--creme); }
+  .periodes button.actif { background: var(--marine); border-color: var(--marine); color: #fff; }
+  /* « Ce soir » : le temps fort, seul filtre en rouge brique */
+  .periodes button[data-p="soir"] { border-color: var(--brique); color: var(--brique); }
+  .periodes button[data-p="soir"]:hover { background: #FBEDEC; }
+  .periodes button[data-p="soir"].actif { background: var(--brique); border-color: var(--brique); color: #fff; }
+  #chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 2px 6px; scrollbar-width: none; }
+  #chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1.5px solid rgba(74,107,130,.35); background: var(--blanc); border-radius: 999px; padding: 6px 11px 6px 8px;
+          font-weight: 500; font-size: .86rem; display: flex; align-items: center; gap: 6px;
+          box-shadow: 0 2px 10px rgba(var(--ombre),.16); }
+  .chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .chip b { font-weight: 600; color: var(--ink-2); }
+  .chip:hover { border-color: var(--marine); }
+  .chip.actif { background: var(--marine); border-color: var(--marine); color: #fff; }
+  .chip.actif b { color: #C9D6E2; }
+
+  /* ---- Boutons flottants ---- */
+  #fabs { position: fixed; z-index: 500; right: 10px; bottom: calc(var(--vis) + 30px); display: flex; flex-direction: column; gap: 10px;
+          transition: bottom .28s ease; }
+  .fab { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--blanc); display: grid; place-items: center;
+         box-shadow: 0 4px 16px rgba(var(--ombre),.22); }
+  .fab svg { width: 22px; height: 22px; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .fab.actif { background: var(--vilaine); } .fab.actif svg { stroke: #fff; }
+
+  /* ---- Panneau ---- */
+  #panneau { position: fixed; z-index: 600; left: 0; right: 0; bottom: 0; height: var(--vis);
+             background: var(--blanc); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(var(--ombre),.2);
+             display: flex; flex-direction: column; transition: height .28s ease; max-width: 760px; margin: 0 auto; }
+  #panneau.glisse { transition: none; }
+  #tete { padding: 8px 18px 10px; touch-action: none; cursor: grab; user-select: none; }
+  #poignee { width: 42px; height: 5px; border-radius: 3px; background: var(--ligne); margin: 0 auto 10px; }
+  #tete h2 { margin: 0; font: 800 1.35rem/1.1 var(--display); letter-spacing: -.02em; color: var(--marine); }
+  #tete .sous { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; color: var(--ink-2); font-size: .88rem; }
+  .periodes .cal { position: relative; display: grid; place-items: center; flex: none; width: 38px; align-self: stretch; border: 1.5px solid var(--ardoise); border-radius: 999px; background: var(--blanc); cursor: pointer; }
+  .periodes .cal svg { width: 18px; height: 18px; stroke: var(--ardoise); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .periodes .cal.actif { background: var(--marine); border-color: var(--marine); } .periodes .cal.actif svg { stroke: #fff; }
+  .periodes .cal input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; border: 0; }
+  .tri { display: flex; gap: 2px; background: var(--brume); border-radius: 10px; padding: 2px; }
+  .tri button { border: 0; background: none; padding: 4px 10px; border-radius: 8px; font-size: .82rem; font-weight: 600; color: var(--ink-2); }
+  .tri button.actif { background: var(--blanc); color: var(--marine); box-shadow: 0 1px 4px rgba(var(--ombre),.18); }
+  #liste { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(24px + env(safe-area-inset-bottom)); }
+
+  .sep { margin: 14px 0 2px; padding-left: 8px; border-left: 3px solid var(--brique); font: 700 .82rem var(--texte); color: var(--marine); }
+  .ligne { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--ligne); cursor: pointer; }
+  .ligne:first-child, .sep + .ligne { border-top: 0; }
+  .quand b { display: block; color: var(--marine); font: 800 1.15rem/1.1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .quand span { display: block; font-size: .76rem; color: var(--ink-2); margin-top: 2px; }
+  .quand.long b { font: 600 .82rem/1.2 var(--texte); color: var(--ardoise); }
+  .quoi h3 { margin: 0; font: 600 1rem/1.25 var(--texte); }
+  .quoi p { margin: 3px 0 0; color: var(--ink-2); font-size: .86rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .quoi p i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+  .actions { display: none; margin-top: 10px; }
+  .ligne.sel .actions { display: block; }
+  .ligne.sel .quand b { color: var(--vilaine); }
+  .boutons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .boutons a { text-decoration: none; padding: 8px 12px; border-radius: 10px; background: var(--brume); color: var(--marine); font-weight: 600; font-size: .86rem; }
+  .boutons a.go { background: var(--vilaine); color: #fff; }
+  .source { margin-top: 8px; font-size: .74rem; color: var(--ink-2); }
+
+  .vide { padding: 28px 4px; text-align: center; color: var(--ink-2); }
+  .vide b { display: block; color: var(--ink); font: 800 1.1rem var(--display); margin-bottom: 4px; }
+  .vide button { margin-top: 12px; border: 0; background: var(--brique); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; }
+  .credit { margin-top: 18px; font-size: .74rem; color: var(--ink-2); }
+
+  /* ---- Marqueurs ---- */
+  .pin { width: 34px; height: 34px; border-radius: 50% 50% 50% 8px; transform: rotate(-45deg); background: var(--c);
+         border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(var(--ombre),.4); display: grid; place-items: center;
+         transition: transform .15s ease; }
+  .pin span { transform: rotate(45deg); font-size: 16px; line-height: 1; }
+  .pin.sel { transform: rotate(-45deg) scale(1.3); z-index: 1000; }
+
+  /* ---- Dialogues ---- */
+  dialog { border: 0; border-radius: 22px; width: min(94vw, 480px); padding: 20px; background: var(--blanc); color: var(--ink);
+           margin: auto auto 10px; box-shadow: 0 20px 60px rgba(var(--ombre),.35); }
+  dialog::backdrop { background: rgba(var(--ombre),.5); }
+  dialog h2 { margin: 0 0 4px; font: 800 1.3rem var(--display); letter-spacing: -.02em; color: var(--marine); }
+  label { display: block; font-size: .82rem; font-weight: 600; color: var(--ink-2); margin-top: 12px; }
+  input { width: 100%; padding: 11px 12px; border: 1px solid var(--ligne); border-radius: 12px; font: inherit; background: var(--brume); color: var(--ink); margin-top: 4px; }
+  .rang { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .rang button { padding: 10px 14px; border-radius: 12px; border: 0; background: var(--brume); font-weight: 600; }
+  .rang button.prim { background: var(--vilaine); color: #fff; }
+  pre { white-space: pre-wrap; font: .82rem/1.45 ui-monospace, Consolas, monospace; background: var(--brume); padding: 10px; border-radius: 12px; max-height: 50vh; overflow: auto; }
+  .ag { padding: 9px 0; border-top: 1px solid var(--ligne); font-size: .88rem; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .ag button { border: 0; background: var(--marine); color: #fff; border-radius: 9px; padding: 6px 10px; font-weight: 600; flex: none; }
+
+  .aide { margin: 8px 0 0; font-size: .82rem; color: var(--ardoise); }
+  .lienbtn { display: inline; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--marine); text-decoration: underline; text-underline-offset: 2px; }
+  .lienbtn:hover { color: var(--brique); }
+  .liens { margin-top: 10px; }
+  .liens a { display: block; padding: 11px 0; border-top: 1px solid var(--ligne); text-decoration: none; color: inherit; }
+  .liens a:first-child { border-top: 0; }
+  .liens b { display: block; color: var(--marine); font-weight: 600; }
+  .liens span { display: block; margin-top: 2px; font-size: .86rem; color: var(--ardoise); }
+  .liens a:hover b { color: var(--brique); }
+
+  /* ======================================================================
+     Version PC (écran large) : bandeau pleine largeur, colonne de gauche
+     (période, thèmes, liste), carte sur tout le reste.
+     ====================================================================== */
+  @media (min-width: 960px) {
+    :root {
+      --wc: clamp(400px, 29vw, 460px);                         /* largeur de la colonne */
+      --hb: clamp(88px, calc((100vw - 90px) / 9.6), 152px);    /* hauteur du bandeau : logo + silhouette tiennent toujours */
+    }
+    #map { inset: var(--hb) 0 0 var(--wc); }
+    .leaflet-bottom { bottom: 0; transition: none; }
+    #map .leaflet-control-zoom { display: block; border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(var(--ombre),.22); margin: 14px 16px 0 0; }
+    #map .leaflet-control-zoom a { width: 38px; height: 38px; line-height: 38px; font: 600 22px/38px var(--texte); color: var(--marine); background: var(--blanc); border-bottom-color: var(--ligne); }
+    #map .leaflet-control-zoom a:hover { background: var(--creme); color: var(--brique); }
+
+    /* Bandeau de marque */
+    .entete { position: fixed; z-index: 700; top: 0; left: 0; right: 0; height: var(--hb);
+              justify-content: space-between; align-items: flex-end; gap: 24px;
+              padding: 0 clamp(20px, 3vw, 44px); background: var(--blanc);
+              border-bottom: 6px solid var(--marine); box-shadow: 0 6px 22px rgba(var(--ombre),.2); }
+    .logo-pic { align-self: center; margin-bottom: 0; }
+    .logo { height: calc(var(--hb) * .56); }
+    .silhouette { flex: none; height: calc(var(--hb) - 6px); width: calc((var(--hb) - 6px) * 6.977);
+                  background: url("img/silhouette-rennes-xl.webp") left bottom / 100% 100% no-repeat; }
+
+    /* Colonne de gauche */
+    #colonne { display: flex; flex-direction: column; position: fixed; z-index: 600; left: 0; top: 0; bottom: 0; width: var(--wc);
+               padding-top: var(--hb); background: var(--creme); border-right: 1px solid var(--ligne); box-shadow: 6px 0 24px rgba(var(--ombre),.1); }
+    #haut { position: static; flex: none; padding: 18px 18px 12px; pointer-events: auto; }
+    #haut > * { max-width: none; margin: 0; }
+    .bandeau { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+    .rub { display: block; margin: 0 0 8px; font: 800 1rem/1.1 var(--display); letter-spacing: -.01em; color: var(--marine); }
+    #chips + .rub, .periodes + .rub { margin-top: 0; }
+    .periodes { padding: 0 0 16px; gap: 6px; flex-wrap: wrap; }
+    .periodes button { font-size: .88rem; padding: 7px 11px; }
+    #chips { flex-wrap: wrap; overflow: visible; padding: 0 0 4px; gap: 6px; }
+    .chip { box-shadow: none; }
+
+    #panneau { position: static; flex: 1; min-height: 0; height: auto !important; max-width: none; margin: 0;
+               border-radius: 0; box-shadow: none; border-top: 1px solid var(--ligne); transition: none; }
+    #poignee { display: none; }
+    #tete { cursor: default; touch-action: auto; padding: 16px 18px 8px; }
+    .ligne:hover { background: var(--creme); margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
+    .ligne.sel { background: var(--creme); margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
+
+    #fabs { bottom: 30px; right: 16px; transition: none; }
+    dialog { margin: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

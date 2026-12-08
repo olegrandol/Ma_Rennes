@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self'; connect-src https://api.openagenda.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A365D">
+<meta name="description" content="Ma Rennes : que se passe-t-il autour de moi, maintenant, à Rennes ?">
+<title>Ma Rennes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ma Rennes">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<aside id="colonne">
+<div id="haut">
+  <div class="bandeau">
+    <div class="entete">
+      <picture class="logo-pic">
+        <source media="(min-width: 960px)" srcset="img/logo-complet.png">
+        <img class="logo" src="img/logo-ma-rennes.png" width="560" height="86" alt="Ma Rennes, l'agenda de vos sorties et événements">
+      </picture>
+      <div class="silhouette" role="img" aria-label="Silhouette de Rennes : Portes Mordelaises, cathédrale, maisons à pans de bois, Opéra, Hôtel de Ville, Champs Libres"></div>
+    </div>
+    <h3 class="rub">Quand</h3>
+    <div class="periodes" role="group" aria-label="Période">
+      <button data-p="jour" class="actif">Aujourd'hui</button>
+      <button data-p="soir">Ce soir</button>
+      <button data-p="7j">7 jours</button>
+      <button data-p="mois">Mois</button>
+      <label class="cal" id="cal" title="Choisir un jour">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+        <input type="date" id="jourChoisi" aria-label="Choisir un jour">
+      </label>
+    </div>
+  </div>
+  <h3 class="rub">Thèmes</h3>
+  <div id="chips" aria-label="Thèmes"></div>
+</div>
+
+<div id="fabs">
+  <button class="fab" id="btnPos" aria-label="Ma position">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+  </button>
+  <button class="fab" id="btnReg" aria-label="Réglages">
+    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+  </button>
+</div>
+
+<section id="panneau" aria-label="Sorties">
+  <div id="tete">
+    <div id="poignee"></div>
+    <h2 id="titre">Ma Rennes</h2>
+    <div class="sous"><span id="compte"></span>
+      <div class="tri" role="group" aria-label="Tri">
+        <button id="triHeure" class="actif">Heure</button>
+        <button id="triProche">Proches</button>
+      </div>
+    </div>
+  </div>
+  <div id="liste"></div>
+</section>
+</aside>
+
+<dialog id="dReg">
+  <h2>Réglages</h2>
+  <label for="cle">Clé publique OpenAgenda (oa_pk_…)</label>
+  <input id="cle" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label for="uids">Agendas (UID séparés par une virgule)</label>
+  <input id="uids" inputmode="numeric" autocomplete="off">
+  <label for="ville">Filtrer sur une ville (facultatif)</label>
+  <input id="ville" placeholder="Rennes">
+  <label for="termeAg">Chercher un agenda OpenAgenda</label>
+  <input id="termeAg" placeholder="Rennes" autocomplete="off">
+  <div class="rang"><button id="btnCherche">Chercher</button></div>
+  <p class="aide">Pour l'agenda de Sortir ! Rennes Métropole, cherchez « Sortir » puis touchez Ajouter.</p>
+  <div id="resAg"></div>
+  <div class="rang">
+    <button class="prim" id="btnOk">Enregistrer et charger</button>
+    <button id="btnDiag">Diagnostic</button>
+    <button id="btnAutres">Autres agendas</button>
+    <button id="btnDefaut">Valeurs par défaut</button>
+    <button id="btnFermeReg">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="dAutres">
+  <h2>Autres agendas de Rennes</h2>
+  <p class="aide">Liens vers des sites tiers : Ma Rennes n'en reprend pas le contenu.</p>
+  <div class="liens">
+    <a href="https://www.sortir-rennesmetropole.fr/" target="_blank" rel="noopener"><b>Sortir ! Rennes Métropole</b><span>Pass à tarif réduit. Son agenda est sur OpenAgenda : ajoutez-le dans les réglages.</span></a>
+    <a href="https://www.tourisme-rennes.com/sortir/" target="_blank" rel="noopener"><b>Office de tourisme de Rennes</b><span>Sorties, visites et billetterie.</span></a>
+    <a href="https://www.wik-rennes.fr/" target="_blank" rel="noopener"><b>Wik Rennes</b><span>Concerts, spectacles, expos et loisirs.</span></a>
+    <a href="https://www.livetonight.fr/cafe-bar-restaurant-musique-live/rennes" target="_blank" rel="noopener"><b>LiveTonight</b><span>Bars et salles qui programment de la musique live.</span></a>
+    <a href="https://www.infolocale.fr/evenements/ille-et-vilaine/rennes-35238" target="_blank" rel="noopener"><b>Infolocale</b><span>Agenda d'Ouest-France pour Rennes.</span></a>
+    <a href="https://sortir.eu/ville/rennes" target="_blank" rel="noopener"><b>Sortir.eu</b><span>Agenda culture et loisirs en régions.</span></a>
+  </div>
+  <div class="rang"><button id="btnFermeAutres">Fermer</button></div>
+</dialog>
+
+<dialog id="dDiag">
+  <h2>Diagnostic des données</h2>
+  <pre id="diagTxt">Aucune donnée chargée.</pre>
+  <div class="rang"><button id="btnFermeDiag">Fermer</button></div>
+</dialog>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
