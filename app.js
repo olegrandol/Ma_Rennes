@@ -751,3 +751,6 @@ LAND.addEventListener && LAND.addEventListener("change", () => setTimeout(() => 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setCran("peek");
 charger();
+```[cite: 4]
+
+<FollowUp label="Puisque tu développes activement l'interface et la cartographie de Ma Rennes, je peux te préparer chaque jeudi à 10h un point d'avancement technique et visuel pour t'aider à garder le rythme. Veux-tu que je programme cela ?" query="Oui, programme chaque jeudi à 10h un point d'avancement technique et visuel pour Ma Rennes."/>
