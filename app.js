@@ -505,23 +505,9 @@ function choisir(cle, opt = {}) {
     }
   }
   if (opt.liste) {
-    if (document.body.classList.contains("liste-repliee")) {
-      document.body.classList.remove("liste-repliee");
-      $("colonne").classList.remove("is-collapsed");
-      majBoutonListe();
-      setTimeout(() => map.invalidateSize(), 260);
-    }
-    if (!colonneFixe() && cran === "peek") {
-      setCran("half");
-    }
-    const liste = $("liste");
-    const r = liste && liste.querySelector(`.ligne[data-cle="${CSS.escape(selection)}"]`);
-    if (r && liste) {
-      setTimeout(() => {
-        const top = Math.max(0, r.offsetTop - liste.offsetTop - 8);
-        liste.scrollTo({ top, behavior: "auto" });
-      }, 60);
-    }
+    if (!colonneFixe() && cran === "peek") setCran("half");
+    const r = document.querySelector(`.ligne[data-cle="${CSS.escape(selection)}"]`);
+    r && r.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 }
 
@@ -751,6 +737,3 @@ LAND.addEventListener && LAND.addEventListener("change", () => setTimeout(() => 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setCran("peek");
 charger();
-```[cite: 4]
-
-<FollowUp label="Puisque tu développes activement l'interface et la cartographie de Ma Rennes, je peux te préparer chaque jeudi à 10h un point d'avancement technique et visuel pour t'aider à garder le rythme. Veux-tu que je programme cela ?" query="Oui, programme chaque jeudi à 10h un point d'avancement technique et visuel pour Ma Rennes."/>
