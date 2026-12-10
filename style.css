@@ -74,6 +74,7 @@
   .periodes button[data-p="soir"] .n { background: #fff; color: var(--mr-brick); border-radius: 999px; padding: 0 6px; font-size: .68rem; font-weight: 800; line-height: 1.55; }
   .periodes button[data-p="soir"].actif { background: var(--mr-brick); border-color: var(--mr-brick); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--mr-brick); }
   .periodes .cal { position: relative; display: grid; place-items: center; flex: none; width: 38px; align-self: stretch; margin: 0; border: 1.5px solid var(--mr-slate); border-radius: 999px; background: var(--blanc); cursor: pointer; }
+  .periodes .cal .ic-cal { width: 24px; height: 24px; object-fit: contain; }
   .periodes .cal svg { width: 18px; height: 18px; stroke: var(--mr-slate); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .periodes .cal.actif { background: var(--mr-navy); border-color: var(--mr-navy); } .periodes .cal.actif svg { stroke: #fff; }
   .periodes .cal input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; border: 0; }
@@ -296,3 +297,16 @@
   }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---- Icônes de la collection officielle ---- */
+.ic { width: 22px; height: 22px; flex: none; vertical-align: -6px; object-fit: contain; }
+.ic-s { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+.ic-b { width: 18px; height: 18px; vertical-align: -4px; }
+.ic-tag { width: 24px; height: 24px; }
+.chip { align-items: center; }
+.chip .ic { margin-left: -3px; }
+.pin span { display: grid; place-items: center; }
+.pin .ic-pin { width: 24px; height: 24px; border-radius: 50%; display: block; background: #fff; }
+.tri button { display: inline-flex; align-items: center; gap: 4px; }
+.boutons button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-height: 520px) { .ic { width: 18px; height: 18px; } .pin .ic-pin { width: 20px; height: 20px; } }

@@ -53,14 +53,23 @@ const THEMES = [
   ["🎬", "Cinéma",    "#6a58a8", /cinema|film|projection|court[- ]metrage|documentaire/],
   ["🧸", "Enfants",   "#e0a021", /enfant|jeune public|famille|bebe|\bados?\b|jeunesse|junior/],
   ["🎭", "Spectacle", "#c8453b", /spectacle|theatre|danse|cirque|humour|marionnette|conte|impro|clown|one[- ]man/],
-  ["🖼️", "Expo",      "#2f6fb0", /expo|musee|vernissage|galerie|photograph|peinture|sculpture|visite/],
+  ["🖼️", "Expo",      "#2f6fb0", /expo|musee|vernissage|galerie|photograph|peinture|sculpture/],
+  ["🏛️", "Patrimoine","#8a6a3b", /patrimoine|histoire|historique|monument|architectur|archeolog|chateau|cathedrale|visite guidee|\bvisites?\b/],
   ["🏃", "Sport",     "#2e9e5b", /sport|match|course|randonn|football|rugby|handball|basket|volley|natation|yoga|marche nordique|velo|escalade/],
   ["📚", "Lecture",   "#8a6a3b", /biblioth|mediath|lecture|livre|litterature|poesie|ecriture/],
   ["🗣️", "Rencontre", "#3c7c86", /conference|atelier|rencontre|debat|table ronde|formation|stage|cafe|forum|colloque|soutenance/],
+  ["🍽️", "Gastronomie","#c8453b", /gastronom|degustation|restaurant|cuisine|brunch|food[- ]?truck|marche (de producteurs|paysan|couvert|bio)|\bvins?\b|\bbiere|cidre|oenolog|fromage|chocolat/],
   ["🎉", "Fête",      "#e8702a", /fete|festival|marche|foire|salon|brocante|soiree|\bbal\b|carnaval|animation/],
   ["🌳", "Nature",    "#5e8c2f", /nature|balade|jardin|environnement|biodiversit|plantes|potager|oiseaux/],
 ];
 const AUTRE = { ico: "📍", nom: "Autre", col: "#6b7683" };
+// Icônes de la collection officielle (img/icons/*.webp). Un thème sans entrée garde son emoji.
+const ICONES = { "Musique": "musique", "Cinéma": "cinema", "Spectacle": "spectacle", "Expo": "expo", "Enfants": "enfants", "Sport": "sport",
+  "Lecture": "lecture", "Rencontre": "rencontres", "Fête": "fete", "Nature": "nature", "Gastronomie": "gastronomie", "Patrimoine": "patrimoine", "Autre": "infos" };
+function icone(nom, cls) {
+  const f = ICONES[nom] || nom;
+  return `<img class="${cls || "ic"}" src="img/icons/${f}.webp" alt="" width="96" height="96" decoding="async">`;
+}
 function theme(ev) {
   const kw = Array.isArray(ev.keywords) ? ev.keywords.join(" ") : texte(ev.keywords);
   const base = norm(texte(ev.title) + " " + kw + " " + texte(ev.description));
@@ -305,7 +314,7 @@ function afficher() {
   [...themesActifs].forEach(n => { if (!comptes.has(n) && !(n === "Cinéma" && CINES.length)) themesActifs.delete(n); });
   const chips = $("chips"); chips.innerHTML = "";
   if (nbGratuit) {
-    const g = el("button", "chip gratuit" + (gratuitSeul ? " actif" : ""), `<i style="--c:#4A6B82"></i>🆓 Gratuit <b>${nbGratuit}</b>`);
+    const g = el("button", "chip gratuit" + (gratuitSeul ? " actif" : ""), `${icone("gratuit", "ic ic-tag")} Gratuit <b>${nbGratuit}</b>`);
     g.title = "Sorties annoncées gratuites ou en entrée libre";
     g.onclick = () => { gratuitSeul = !gratuitSeul; afficher(); };
     chips.appendChild(g);
@@ -313,7 +322,7 @@ function afficher() {
   [...THEMES.map(([ico, nom, col]) => ({ ico, nom, col })), AUTRE].forEach(th => {
     const n = comptes.get(th.nom), salles = th.nom === "Cinéma" && CINES.length;
     if (!n && !salles) return;
-    const b = el("button", "chip" + (themesActifs.has(th.nom) ? " actif" : ""), `<i style="--c:${th.col}"></i>${th.ico} ${th.nom} <b>${n || CINES.length + " salles"}</b>`);
+    const b = el("button", "chip" + (themesActifs.has(th.nom) ? " actif" : ""), `${icone(th.nom)} ${th.nom} <b>${n || CINES.length + " salles"}</b>`);
     b.onclick = () => { themesActifs.has(th.nom) ? themesActifs.delete(th.nom) : themesActifs.add(th.nom); afficher(); };
     chips.appendChild(b);
   });
@@ -337,7 +346,7 @@ function afficher() {
     if (typeof lieu.latitude !== "number" || typeof lieu.longitude !== "number") return;
     const m = L.marker([lieu.latitude, lieu.longitude], {
       icon: L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 34],
-        html: `<div class="pin${i.cle === selection ? " sel" : ""}" style="--c:${th.col}"><span>${th.ico}</span></div>` }),
+        html: `<div class="pin${i.cle === selection ? " sel" : ""}" style="--c:${th.col}"><span>${icone(th.nom, "ic-pin")}</span></div>` }),
     }).addTo(couche);
     m.on("click", () => choisir(i.cle, { liste: true }));
     m.on("mouseover", () => lueurLigne(i.cle, true)); m.on("mouseout", () => lueurLigne(i.cle, false));
@@ -349,7 +358,7 @@ function afficher() {
     const m = L.marker([c.lat, c.lon], {
       zIndexOffset: 400,
       icon: L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 34],
-        html: `<div class="pin salle${cle === selection ? " sel" : ""}" style="--c:#1A365D"><span>🍿</span></div>` }),
+        html: `<div class="pin salle${cle === selection ? " sel" : ""}" style="--c:#1A365D"><span>${icone("cinema", "ic-pin")}</span></div>` }),
     }).addTo(couche);
     m.on("click", () => choisir(cle, { liste: true }));
     m.on("mouseover", () => lueurLigne(cle, true)); m.on("mouseout", () => lueurLigne(cle, false));
@@ -430,7 +439,7 @@ function ligneSalle(c) {
   const c35 = urlSure(c.cine35), site = urlSure(c.site);
   r.innerHTML = `<div class="quand long"><b>Salle</b></div>` +
     `<div class="quoi"><h3>${esc(c.nom)}</h3>` +
-    `<p><i style="--c:#1A365D"></i>${esc(c.adresse)}, Rennes${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
+    `<p>${icone("cinema", "ic ic-s")}${esc(c.adresse)}, Rennes${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
     `<div class="actions"><div class="boutons">` +
     (c35 ? `<a class="go" href="${esc(c35)}" target="_blank" rel="noopener">Séances sur Ciné35</a>` : "") +
     (site ? `<a href="${esc(site)}" target="_blank" rel="noopener">Site</a>` : "") +
@@ -458,12 +467,12 @@ function ligne(i) {
   const resa = reservation(ev);
   r.innerHTML = quand +
     `<div class="quoi"><h3>${esc(titre)}</h3>` +
-    `<p><i style="--c:${th.col}"></i>${esc(th.nom)}${lieu.name ? " · " + esc(lieu.name) : ""}${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
+    `<p>${icone(th.nom, "ic ic-s")}${esc(th.nom)}${lieu.name ? " · " + esc(lieu.name) : ""}${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
     `<div class="actions"><div class="boutons">` +
     (go ? `<a class="go" href="${go}" target="_blank" rel="noopener">Y aller</a><a href="${itineraire(lieu, "walking")}" target="_blank" rel="noopener">À pied</a><a href="${itineraire(lieu, "bicycling")}" target="_blank" rel="noopener">À vélo</a>` : "") +
     (resa ? `<a href="${esc(resa.href)}" target="_blank" rel="noopener">${resa.txt}</a>` : "") +
     (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Fiche</a>` : "") +
-    `<button type="button" data-act="share">Partager</button><button type="button" data-act="ics" title="Ajouter à mon agenda (fichier .ics)">Agenda</button>` +
+    `<button type="button" data-act="share"><img class="ic ic-b" src="img/icons/partager.webp" alt="" width="64" height="64"> Partager</button><button type="button" data-act="ics" title="Ajouter à mon agenda (fichier .ics)"><img class="ic ic-b" src="img/icons/aujourdhui.webp" alt="" width="64" height="64"> Agenda</button>` +
     `</div><div class="source">Source : OpenAgenda · ${esc(licence)}</div></div></div>`;
   r.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-act]");

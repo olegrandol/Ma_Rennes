@@ -2,7 +2,7 @@
 
 Que se passe-t-il autour de moi, maintenant, à Rennes ? Une carte des sorties du jour, du soir, de la semaine ou du mois, avec itinéraire en un geste.
 
-Prototype v0.14 : application web installable (PWA), sans compte, sans publicité, sans suivi.
+Prototype v0.15 : application web installable (PWA), sans compte, sans publicité, sans suivi.
 
 ## Charte graphique
 
@@ -17,6 +17,12 @@ Prototype v0.14 : application web installable (PWA), sans compte, sans publicit�
 
 Les couleurs sont définies une fois, en tête de `style.css`. Les pastilles de thèmes gardent leur code couleur (défini dans `app.js`).
 Images : `img/logo-ma-rennes.png` et `img/silhouette-rennes.png` sont découpées dans le bandeau d'origine ; les icônes `icon-192.png` et `icon-512.png` reprennent le « MA » du logo.
+
+## Icônes
+
+La collection officielle (fournie avec la charte) est découpée en 36 fichiers WebP transparents dans `img/icons/` : 12 thèmes de sorties, 8 marqueurs de carte, 8 icônes « vie pratique » et 8 icônes d'agenda et de navigation.
+Utilisées dans l'appli : badges de thèmes (pastilles, repères de carte, listes), repère des salles de cinéma, pastille « Gratuit », boutons Partager, Agenda, Proches et « Choisir un jour ». Les autres (métro, vélo STAR, accessibilité, restauration, infos, coup de cœur, etc.) sont prêtes pour les futures fonctions.
+Association thème → fichier : constante `ICONES` dans `app.js` ; un thème sans entrée garde son emoji. Pour ajouter un thème : une ligne dans `THEMES` et une dans `ICONES`. Deux thèmes ont été ajoutés avec la collection : **Patrimoine** et **Gastronomie** (la « visite » passe de Expo à Patrimoine).
 
 ## Version PC
 
@@ -87,9 +93,9 @@ Le site est pour l'instant masqué des moteurs de recherche (`noindex` dans `ind
 ## Vie privée
 
 - Aucune donnée personnelle n'est collectée ni envoyée à un serveur du projet.
-- La position reste dans le téléphone : elle sert seulement à afficher les distances.
 - Le navigateur garde en mémoire locale les réglages et la dernière liste d'événements (lecture hors ligne).
-- Seuls deux services sont contactés : l'API OpenAgenda (événements) et les tuiles OpenStreetMap (fond de carte). Polices et bibliothèque de carte sont hébergées avec l'appli.
+- Services contactés : l'API OpenAgenda (événements), les tuiles OpenStreetMap (fond de carte), Open-Meteo (météo, coordonnées arrondies) et, seulement si la position est acceptée, api-adresse.data.gouv.fr (nom de la commune). Polices, icônes et bibliothèque de carte sont hébergées avec l'appli.
+- La position précise n'est jamais enregistrée ; elle sert aux distances et à recentrer la carte.
 
 ## Sources et licences
 

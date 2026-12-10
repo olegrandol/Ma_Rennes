@@ -1,8 +1,9 @@
-const CACHE = "ma-rennes-v0-14";
+const CACHE = "ma-rennes-v0-15";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png",
   "./img/logo-ma-rennes.png", "./img/silhouette-rennes.png", "./img/logo-complet.png", "./cinemas.js", "./img/silhouette-rennes-xl.webp",
+  "./img/icons/musique.webp", "./img/icons/cinema.webp", "./img/icons/spectacle.webp", "./img/icons/expo.webp", "./img/icons/enfants.webp", "./img/icons/sport.webp", "./img/icons/lecture.webp", "./img/icons/rencontres.webp", "./img/icons/fete.webp", "./img/icons/nature.webp", "./img/icons/gastronomie.webp", "./img/icons/patrimoine.webp", "./img/icons/infos.webp", "./img/icons/gratuit.webp", "./img/icons/partager.webp", "./img/icons/aujourdhui.webp", "./img/icons/choisir-jour.webp", "./img/icons/proche-de-moi.webp",
   "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css",
   "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
   "./fonts/instrument-sans-latin-400-normal.woff2",

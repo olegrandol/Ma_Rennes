@@ -58,7 +58,7 @@
       <button data-p="7j">7 jours</button>
       <button data-p="mois">Mois</button>
       <label class="cal" id="cal" title="Choisir un jour">
-        <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><span class="txtcal">Choisir un jour</span>
+        <img class="ic-cal" src="img/icons/choisir-jour.webp" alt="" width="64" height="64"><span class="txtcal">Choisir un jour</span>
         <input type="date" id="jourChoisi" aria-label="Choisir un jour">
       </label>
     </div>
@@ -83,7 +83,7 @@
     <div class="sous"><span id="compte"></span>
       <div class="tri" role="group" aria-label="Tri">
         <button id="triHeure" class="actif">Heure</button>
-        <button id="triProche">Proches</button>
+        <button id="triProche"><img class="ic ic-b" src="img/icons/proche-de-moi.webp" alt="" width="64" height="64"> Proches</button>
       </div>
     </div>
     <input id="recherche" type="search" placeholder="Rechercher une sortie, un lieu…" aria-label="Rechercher une sortie ou un lieu" autocomplete="off" enterkeyhint="search">
@@ -137,7 +137,7 @@
 
 <dialog id="dApropos" class="apropos">
   <h2>À propos de Ma Rennes</h2>
-  <p>L'agenda de vos sorties et événements à Rennes : une carte, ce qui se passe maintenant, ce soir ou ce week-end. Un projet personnel, gratuit, sans publicité et sans but lucratif. Prototype v0.14.</p>
+  <p>L'agenda de vos sorties et événements à Rennes : une carte, ce qui se passe maintenant, ce soir ou ce week-end. Un projet personnel, gratuit, sans publicité et sans but lucratif. Prototype v0.15.</p>
   <h3>D'où viennent les données</h3>
   <p>Les sorties viennent d'<a href="https://openagenda.com/" target="_blank" rel="noopener">OpenAgenda</a> et de ses agendas partenaires, sous Licence Ouverte 2.0 : la source et la licence sont rappelées sur chaque sortie. Le fond de carte est © les <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs d'OpenStreetMap</a>.</p>
   <p>Les salles de cinéma sont placées sur la carte avec un lien vers leur page Ciné35 : Ma Rennes ne reprend aucun horaire.</p>
