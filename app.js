@@ -546,7 +546,14 @@ function diagnostic() {
 }
 
 // ---------- Interface ----------
-function ouvrirReg() { $("cle").value = reg.cle; $("uids").value = reg.uids.join(","); $("ville").value = reg.ville; $("dReg").showModal(); }
+function ouvrirReg() {
+  // N'affiche jamais CONFIG.cle en clair : uniquement une éventuelle clé personnalisée saisie par l'utilisateur
+  const clePerso = stock.lire("mr_cle") || "";
+  $("cle").value = clePerso === CONFIG.cle ? "" : clePerso;
+  $("uids").value = reg.uids.join(",");
+  $("ville").value = reg.ville;
+  $("dReg").showModal();
+}
 document.querySelectorAll(".periodes button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".periodes button, .periodes .cal").forEach(x => x.classList.remove("actif"));
   b.classList.add("actif"); periode = b.dataset.p; selection = null; afficher();
@@ -574,11 +581,16 @@ $("btnApropos").onclick = () => { $("dReg").close(); $("dApropos").showModal(); 
 $("btnAutres").onclick = () => { $("dReg").close(); $("dAutres").showModal(); };
 $("btnDiag").onclick = diagnostic;
 $("btnOk").onclick = () => {
-  stock.ecrire("mr_cle", $("cle").value.trim());
+  const saisieCle = $("cle").value.trim();
+  if (saisieCle) stock.ecrire("mr_cle", saisieCle);
+  else stock.effacer("mr_cle"); // Revient à CONFIG.cle sans l'enregistrer en clair
   stock.ecrire("mr_uids", $("uids").value);
   stock.ecrire("mr_ville", $("ville").value.trim());
-  evenements = []; $("dReg").close(); charger();
+  evenements = [];
+  $("dReg").close();
+  charger();
 };
+
 $("btnDefaut").onclick = () => {
   ["mr_cle", "mr_uids", "mr_ville", "mr_cache"].forEach(stock.effacer);
   evenements = []; $("dReg").close(); charger();
