@@ -1,8 +1,8 @@
-const CACHE = "ma-rennes-v0-12";
+const CACHE = "ma-rennes-v0-14";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png",
-  "./img/logo-ma-rennes.png", "./img/silhouette-rennes.png", "./img/logo-complet.png", "./img/silhouette-rennes-xl.webp",
+  "./img/logo-ma-rennes.png", "./img/silhouette-rennes.png", "./img/logo-complet.png", "./cinemas.js", "./img/silhouette-rennes-xl.webp",
   "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css",
   "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
   "./fonts/instrument-sans-latin-400-normal.woff2",

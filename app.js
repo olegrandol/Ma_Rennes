@@ -29,12 +29,16 @@ let selection = null;         // clé de l'événement sélectionné
 let courants = [];            // éléments affichés
 const marqueurs = new Map();  // clé -> marqueur
 
-const LIBELLE = { jour: "Aujourd'hui", soir: "Ce soir", "7j": "Cette semaine", mois: "Ce mois" };
+const LIBELLE = { jour: "Aujourd'hui", soir: "Ce soir", weekend: "Ce week-end", "7j": "Cette semaine", mois: "Ce mois" };
+const CINES = window.MA_RENNES_CINEMAS || [];
 let jourChoisi = null;          // "AAAA-MM-JJ" quand la période est « date »
 const HORIZON_JOURS = 180;
 
 // ---------- Carte ----------
 const PC = matchMedia("(min-width: 960px)");   // disposition « ordinateur » : colonne à gauche + carte
+const LAND = matchMedia("(max-height: 520px) and (orientation: landscape)");   // smartphone en paysage
+const colonneFixe = () => PC.matches || LAND.matches;
+let recherche = "", gratuitSeul = false;
 const map = L.map("map", { zoomControl: false }).setView(RENNES, 13);
 L.control.zoom({ position: "topright", zoomInTitle: "Zoom avant", zoomOutTitle: "Zoom arrière" }).addTo(map);   // visible sur PC seulement (CSS)
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -86,6 +90,12 @@ function fenetre(p) {
   const fin = new Date(debut.getTime() + 24 * 3600e3 - 1);
   if (p === "jour") return [now, fin];
   if (p === "soir") { const s = new Date(debut.getTime() + 18 * 3600e3); return [now > s ? now : s, fin]; }
+  if (p === "weekend") {   // samedi et dimanche (ce qu'il en reste si on y est déjà)
+    const j = debut.getDay(), versSam = j === 6 ? 0 : j === 0 ? -1 : 6 - j;
+    const sam = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + versSam);
+    const finDim = new Date(sam.getFullYear(), sam.getMonth(), sam.getDate() + 2) - 1;
+    return [now > sam ? now : sam, new Date(finDim)];
+  }
   if (p === "mois") return [now, new Date(debut.getTime() + 30 * 24 * 3600e3 - 1)];
   if (p === "date" && jourChoisi) {
     const [y, m, d] = jourChoisi.split("-").map(Number);
@@ -150,12 +160,12 @@ const panneau = $("panneau");
 const px = () => ({ peek: 168, half: Math.round(innerHeight * 0.55), full: Math.round(innerHeight * 0.9) });
 let cran = "peek";
 function appliquer(v) { document.documentElement.style.setProperty("--vis", v + "px"); panneau.style.height = v + "px"; }
-function setCran(nom) { cran = nom; panneau.classList.remove("glisse"); appliquer(px()[nom]); }
+function setCran(nom) { cran = nom; panneau.dataset.cran = nom; panneau.classList.remove("glisse"); appliquer(px()[nom]); }
 (function () {
   const tete = $("tete");
   let y0 = 0, v0 = 0, bouge = false, actif = false;
   tete.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button")) return;
+    if (e.target.closest("button, input")) return;
     actif = true; bouge = false; y0 = e.clientY; v0 = panneau.getBoundingClientRect().height;
     tete.setPointerCapture(e.pointerId); panneau.classList.add("glisse");
   });
@@ -218,7 +228,7 @@ function allege(ev) {
   const deb = Date.now() - 864e5, fin = Date.now() + HORIZON_JOURS * 864e5;
   const loc = ev.location || {};
   return {
-    uid: ev.uid, slug: ev.slug, _agenda: ev._agenda, canonicalUrl: ev.canonicalUrl,
+    uid: ev.uid, slug: ev.slug, _agenda: ev._agenda, canonicalUrl: ev.canonicalUrl, gratuit: detecteGratuit(ev),
     title: texte(ev.title), description: texte(ev.description).slice(0, 300),
     keywords: Array.isArray(ev.keywords) ? ev.keywords.slice(0, 12) : [],
     location: { name: loc.name, city: loc.city, latitude: loc.latitude, longitude: loc.longitude },
@@ -260,8 +270,8 @@ async function charger() {
 }
 
 // ---------- Affichage ----------
-function construire() {
-  const fen = fenetre(periode), vus = new Set(), items = [];
+function construire(p = periode) {
+  const fen = fenetre(p), vus = new Set(), items = [];
   for (const ev of evenements) {
     const t = creneau(ev, fen);
     if (!t) continue;
@@ -283,16 +293,27 @@ function construire() {
 }
 
 function afficher() {
-  const tous = construire();
+  const base = construire().filter(passeRecherche);
+  const nbGratuit = base.filter(estGratuit).length;
+  if (!nbGratuit && gratuitSeul) gratuitSeul = false;
+  const tous = gratuitSeul ? base.filter(estGratuit) : base;
+  majCompteurSoir();
 
   // pastilles de thèmes (comptes avant filtre)
   const comptes = new Map();
   tous.forEach(i => comptes.set(i.th.nom, (comptes.get(i.th.nom) || 0) + 1));
-  [...themesActifs].forEach(n => { if (!comptes.has(n)) themesActifs.delete(n); });
+  [...themesActifs].forEach(n => { if (!comptes.has(n) && !(n === "Cinéma" && CINES.length)) themesActifs.delete(n); });
   const chips = $("chips"); chips.innerHTML = "";
+  if (nbGratuit) {
+    const g = el("button", "chip gratuit" + (gratuitSeul ? " actif" : ""), `<i style="--c:#4A6B82"></i>🆓 Gratuit <b>${nbGratuit}</b>`);
+    g.title = "Sorties annoncées gratuites ou en entrée libre";
+    g.onclick = () => { gratuitSeul = !gratuitSeul; afficher(); };
+    chips.appendChild(g);
+  }
   [...THEMES.map(([ico, nom, col]) => ({ ico, nom, col })), AUTRE].forEach(th => {
-    const n = comptes.get(th.nom); if (!n) return;
-    const b = el("button", "chip" + (themesActifs.has(th.nom) ? " actif" : ""), `<i style="--c:${th.col}"></i>${th.ico} ${th.nom} <b>${n}</b>`);
+    const n = comptes.get(th.nom), salles = th.nom === "Cinéma" && CINES.length;
+    if (!n && !salles) return;
+    const b = el("button", "chip" + (themesActifs.has(th.nom) ? " actif" : ""), `<i style="--c:${th.col}"></i>${th.ico} ${th.nom} <b>${n || CINES.length + " salles"}</b>`);
     b.onclick = () => { themesActifs.has(th.nom) ? themesActifs.delete(th.nom) : themesActifs.add(th.nom); afficher(); };
     chips.appendChild(b);
   });
@@ -304,7 +325,9 @@ function afficher() {
   courants = (triDistance && pos) ? items : [...ponctuels, ...continus];
 
   $("titre").textContent = titreDe(periode);
-  $("compte").textContent = courants.length + (courants.length > 1 ? " sorties" : " sortie") + (note ? " · " + note : "");
+  const salles = themesActifs.has("Cinéma") ? CINES : [];
+  $("compte").textContent = courants.length + (courants.length > 1 ? " sorties" : " sortie") + (salles.length ? " · " + salles.length + " salles" : "") + (note ? " · " + note : "");
+  majBoutonListe();
 
   // marqueurs
   couche.clearLayers(); marqueurs.clear();
@@ -317,8 +340,21 @@ function afficher() {
         html: `<div class="pin${i.cle === selection ? " sel" : ""}" style="--c:${th.col}"><span>${th.ico}</span></div>` }),
     }).addTo(couche);
     m.on("click", () => choisir(i.cle, { liste: true }));
+    m.on("mouseover", () => lueurLigne(i.cle, true)); m.on("mouseout", () => lueurLigne(i.cle, false));
     marqueurs.set(i.cle, m);
     pts.push([lieu.latitude, lieu.longitude]);
+  });
+  salles.forEach(c => {
+    const cle = "salle:" + c.id;
+    const m = L.marker([c.lat, c.lon], {
+      zIndexOffset: 400,
+      icon: L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 34],
+        html: `<div class="pin salle${cle === selection ? " sel" : ""}" style="--c:#1A365D"><span>🍿</span></div>` }),
+    }).addTo(couche);
+    m.on("click", () => choisir(cle, { liste: true }));
+    m.on("mouseover", () => lueurLigne(cle, true)); m.on("mouseout", () => lueurLigne(cle, false));
+    marqueurs.set(cle, m);
+    pts.push([c.lat, c.lon]);
   });
   if (pts.length && !pos && !selection) map.fitBounds(pts, { padding: [60, 40], maxZoom: 15 });
 
@@ -329,12 +365,22 @@ function afficher() {
     const b = el("button", null, "Ouvrir les réglages"); b.onclick = ouvrirReg; v.appendChild(b); liste.appendChild(v);
     return;
   }
+  if (salles.length) {
+    liste.appendChild(el("div", "sep", "Salles de cinéma"));
+    const ordre = salles.slice();
+    if (pos) ordre.sort((a, b) => distKm(pos, [a.lat, a.lon]) - distKm(pos, [b.lat, b.lon]));
+    ordre.forEach(c => liste.appendChild(ligneSalle(c)));
+  }
   if (!courants.length) {
-    liste.appendChild(el("div", "vide", "<b>Rien de prévu ici</b>Essaie « 7 jours » ou retire un thème."));
+    liste.appendChild(el("div", "vide", salles.length
+      ? "<b>Pas d'événement cinéma</b>Aucune séance spéciale dans les agendas pour cette période. Les horaires des salles sont sur Ciné35."
+      : `<img class="vide-ville" src="img/silhouette-rennes.png" alt="" width="260"><b>${accueil()}</b>Rien de prévu pour cette sélection. Essaie « Week-end », « 7 jours » ou retire un filtre.`));
+    liste.appendChild(creditLigne());
     return;
   }
+  if (salles.length) liste.appendChild(el("div", "sep", "Événements"));
   let sepMis = false, dernierJour = "";
-  const parJour = (periode === "7j" || periode === "mois") && !(triDistance && pos);
+  const parJour = (periode === "7j" || periode === "mois" || periode === "weekend") && !(triDistance && pos);
   courants.forEach(i => {
     if (i.continu && !(triDistance && pos) && !sepMis) { liste.appendChild(el("div", "sep", "En continu")); sepMis = true; }
     if (parJour && !i.continu) {
@@ -343,9 +389,58 @@ function afficher() {
     }
     liste.appendChild(ligne(i));
   });
-  const cr = el("div", "credit", "Données : OpenAgenda (Licence Ouverte 2.0) · Fond de carte : © les contributeurs d'OpenStreetMap ");
+  liste.appendChild(creditLigne());
+}
+function creditLigne() {
+  const cr = el("div", "credit", "Données : OpenAgenda (Licence Ouverte 2.0) · Fond de carte : © les contributeurs d'OpenStreetMap · Météo : Open-Meteo.com<br>");
   const bAutres = el("button", "lienbtn", "Autres agendas de Rennes"); bAutres.onclick = () => $("dAutres").showModal();
-  cr.appendChild(bAutres); liste.appendChild(cr);
+  const bApropos = el("button", "lienbtn", "À propos"); bApropos.onclick = () => $("dApropos").showModal();
+  cr.append(bAutres, " · ", bApropos);
+  return cr;
+}
+
+// Pastille « En cours » / « Dans 45 min » pour les sorties imminentes
+function badge(begin, end) {
+  const maintenant = Date.now(), d = dt(begin).getTime();
+  if (isNaN(d)) return null;
+  const f = end ? dt(end).getTime() : d + 2 * 3600e3;
+  if (maintenant >= d && maintenant <= f) return "En cours";
+  const min = Math.ceil((d - maintenant) / 60e3);
+  if (min <= 0 || min > 180) return null;
+  if (min < 60) return "Dans " + min + " min";
+  const h = Math.floor(min / 60), m = min % 60;
+  return "Dans " + h + " h" + (m ? " " + String(m).padStart(2, "0") : "");
+}
+function majBadges() {
+  document.querySelectorAll(".ligne[data-d]").forEach(r => {
+    const b = badge(r.dataset.d, r.dataset.f), q = r.querySelector(".quand");
+    let s = q.querySelector(".badge");
+    if (!b) { if (s) s.remove(); return; }
+    if (!s) { s = el("span", "badge"); q.appendChild(s); }
+    s.textContent = b; s.classList.toggle("now", b === "En cours");
+  });
+}
+setInterval(majBadges, 60000);
+
+function ligneSalle(c) {
+  const cle = "salle:" + c.id, lieu = { latitude: c.lat, longitude: c.lon };
+  const dist = pos ? distKm(pos, [c.lat, c.lon]) : null;
+  const r = el("article", "ligne salle" + (cle === selection ? " sel" : ""));
+  r.dataset.cle = cle;
+  const c35 = urlSure(c.cine35), site = urlSure(c.site);
+  r.innerHTML = `<div class="quand long"><b>Salle</b></div>` +
+    `<div class="quoi"><h3>${esc(c.nom)}</h3>` +
+    `<p><i style="--c:#1A365D"></i>${esc(c.adresse)}, Rennes${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
+    `<div class="actions"><div class="boutons">` +
+    (c35 ? `<a class="go" href="${esc(c35)}" target="_blank" rel="noopener">Séances sur Ciné35</a>` : "") +
+    (site ? `<a href="${esc(site)}" target="_blank" rel="noopener">Site</a>` : "") +
+    `<a href="${itineraire(lieu, "transit")}" target="_blank" rel="noopener">Y aller</a>` +
+    `<a href="${itineraire(lieu, "walking")}" target="_blank" rel="noopener">À pied</a>` +
+    `</div><div class="source">Horaires : Ciné35 (site externe, contenu non repris)</div></div></div>`;
+  r.addEventListener("click", (e) => { if (e.target.closest("a")) return; choisir(cle, { vol: true }); });
+  r.addEventListener("mouseenter", () => lueurPin(cle, true));
+  r.addEventListener("mouseleave", () => lueurPin(cle, false));
+  return r;
 }
 
 function ligne(i) {
@@ -357,7 +452,8 @@ function ligne(i) {
   r.dataset.cle = i.cle;
   const quand = i.continu
     ? `<div class="quand long"><b>En cours</b><span>jusqu'au ${esc(jourLong(i.jusqua))}</span></div>`
-    : `<div class="quand"><b>${esc(heure(t.begin))}</b></div>`;
+    : `<div class="quand"><b>${esc(heure(t.begin))}</b>${(() => { const bd = badge(t.begin, t.end); return bd ? `<span class="badge${bd === "En cours" ? " now" : ""}">${bd}</span>` : ""; })()}</div>`;
+  if (!i.continu) { r.dataset.d = t.begin; r.dataset.f = t.end || ""; }
   const go = itineraire(lieu, "transit");
   const resa = reservation(ev);
   r.innerHTML = quand +
@@ -367,8 +463,16 @@ function ligne(i) {
     (go ? `<a class="go" href="${go}" target="_blank" rel="noopener">Y aller</a><a href="${itineraire(lieu, "walking")}" target="_blank" rel="noopener">À pied</a><a href="${itineraire(lieu, "bicycling")}" target="_blank" rel="noopener">À vélo</a>` : "") +
     (resa ? `<a href="${esc(resa.href)}" target="_blank" rel="noopener">${resa.txt}</a>` : "") +
     (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Fiche</a>` : "") +
+    `<button type="button" data-act="share">Partager</button><button type="button" data-act="ics" title="Ajouter à mon agenda (fichier .ics)">Agenda</button>` +
     `</div><div class="source">Source : OpenAgenda · ${esc(licence)}</div></div></div>`;
-  r.addEventListener("click", (e) => { if (e.target.closest("a")) return; choisir(i.cle, { vol: true }); });
+  r.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (b) { b.dataset.act === "share" ? partager(i) : exporterIcs(i); return; }
+    if (e.target.closest("a")) return;
+    choisir(i.cle, { vol: true });
+  });
+  r.addEventListener("mouseenter", () => lueurPin(i.cle, true));
+  r.addEventListener("mouseleave", () => lueurPin(i.cle, false));
   return r;
 }
 
@@ -381,7 +485,7 @@ function choisir(cle, opt = {}) {
   if (m) {
     m.getElement()?.firstChild?.classList.add("sel");
     const z = Math.max(map.getZoom(), 15);
-    if (PC.matches) {
+    if (colonneFixe()) {
       map.setView(m.getLatLng(), z, { animate: true });   // la carte occupe déjà toute la zone libre
     } else {
       if (cran === "peek" || opt.vol) setCran("half");
@@ -392,7 +496,7 @@ function choisir(cle, opt = {}) {
     }
   }
   if (opt.liste) {
-    if (!PC.matches && cran === "peek") setCran("half");
+    if (!colonneFixe() && cran === "peek") setCran("half");
     const r = document.querySelector(`.ligne[data-cle="${CSS.escape(selection)}"]`);
     r && r.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
@@ -449,6 +553,8 @@ $("btnReg").onclick = ouvrirReg;
 $("btnFermeReg").onclick = () => $("dReg").close();
 $("btnFermeDiag").onclick = () => $("dDiag").close();
 $("btnFermeAutres").onclick = () => $("dAutres").close();
+$("btnFermeApropos").onclick = () => $("dApropos").close();
+$("btnApropos").onclick = () => { $("dReg").close(); $("dApropos").showModal(); };
 $("btnAutres").onclick = () => { $("dReg").close(); $("dAutres").showModal(); };
 $("btnDiag").onclick = diagnostic;
 $("btnOk").onclick = () => {
@@ -481,21 +587,143 @@ $("btnCherche").onclick = async () => {
     });
   } catch (e) { $("resAg").textContent = "Erreur : " + e.message; }
 };
+// ---------- Position, météo et pilule « temps réel » ----------
+const CLE_GEO = "marennes_geo_consent";
+const geo = { label: "Rennes", lat: RENNES[0], lon: RENNES[1], meteo: null };
+function iconeMeteo(c) {
+  if (c === 0) return "☀️"; if (c <= 2) return "⛅"; if (c === 3) return "☁️"; if (c === 45 || c === 48) return "🌫️";
+  if (c >= 51 && c <= 57) return "🌦️"; if (c >= 61 && c <= 67) return "🌧️"; if (c >= 71 && c <= 77) return "❄️";
+  if (c >= 80 && c <= 82) return "🌦️"; if (c === 85 || c === 86) return "🌨️"; if (c >= 95) return "⛈️"; return "🌡️";
+}
+function majPilule() {
+  const d = new Date();
+  const date = maj1(d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: TZ }));
+  const h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+  const m = geo.meteo ? ` · <span class="live-meteo">${geo.meteo.ico} ${geo.meteo.t}°C</span>` : "";
+  $("pilule").innerHTML = `<span class="live-date">${esc(date)} · </span><span>${h}</span> · <button type="button" id="pGeo" title="Utiliser ma position">📍 ${esc(geo.label)}</button>${m}`;
+}
+async function chargerMeteo() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.lat.toFixed(2)}&longitude=${geo.lon.toFixed(2)}&current=temperature_2m,weather_code&timezone=Europe%2FParis`);
+    if (!r.ok) throw new Error(r.status);
+    const c = (await r.json()).current;
+    geo.meteo = c && typeof c.temperature_2m === "number" ? { t: Math.round(c.temperature_2m), ico: iconeMeteo(c.weather_code) } : null;
+  } catch (e) { geo.meteo = null; }
+  majPilule();
+}
+async function nomLieu(lat, lon) {
+  const r = await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${lon}&lat=${lat}`);
+  const f = (await r.json()).features;
+  const p = f && f[0] && f[0].properties;
+  return (p && (p.district || p.city)) || "Ma position";
+}
+function cacherBanniere() { $("geoBanniere").hidden = true; }
 function localiser(silencieux) {
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(p => {
+  if (!navigator.geolocation) { if (!silencieux) toast("La géolocalisation n'est pas disponible ici."); return; }
+  navigator.geolocation.getCurrentPosition(async (p) => {
     pos = [p.coords.latitude, p.coords.longitude];
+    stock.ecrire(CLE_GEO, "granted"); cacherBanniere();
     if (marqueurPos) map.removeLayer(marqueurPos);
     marqueurPos = L.circleMarker(pos, { radius: 8, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).addTo(map);
-    map.setView(pos, 15);
     $("btnPos").classList.add("actif");
-    afficher();
-  }, () => { if (!silencieux) alert("Position indisponible : vérifie l'autorisation de localisation du navigateur."); },
-  { enableHighAccuracy: true, timeout: 10000 });
+    let label = "Ma position";
+    try { label = await nomLieu(pos[0], pos[1]); } catch (e) {}
+    geo.label = label; geo.lat = pos[0]; geo.lon = pos[1]; majPilule(); chargerMeteo();
+    window.dispatchEvent(new CustomEvent("marennes:location", { detail: { lat: pos[0], lon: pos[1], label, auto: !!silencieux } }));
+  }, (err) => {
+    if (err && err.code === 1) stock.ecrire(CLE_GEO, "denied");   // refus : on reste silencieusement sur Rennes
+    cacherBanniere();
+    if (!silencieux) toast("Position indisponible : vérifiez l'autorisation de localisation du navigateur.");
+  }, { enableHighAccuracy: true, timeout: 10000 });
 }
+window.addEventListener("marennes:location", (e) => {   // recentre la carte et active le tri « Proches »
+  if (!e.detail.auto) { triDistance = true; majTri(); }
+  map.setView([e.detail.lat, e.detail.lon], 15);
+  afficher();
+});
 $("btnPos").onclick = () => localiser(false);
+$("pilule").addEventListener("click", (e) => { if (e.target.closest("#pGeo")) localiser(false); });
+$("geoOui").onclick = () => localiser(false);
+$("geoPlusTard").onclick = () => { try { sessionStorage.setItem("marennes_geo_later", "1"); } catch (e) {} cacherBanniere(); };
+(function () {
+  let deja = stock.lire(CLE_GEO);
+  try { deja = deja || sessionStorage.getItem("marennes_geo_later"); } catch (e) {}
+  $("geoBanniere").hidden = !!deja;
+})();
 if (navigator.permissions) navigator.permissions.query({ name: "geolocation" })
   .then(r => { if (r.state === "granted") localiser(true); }).catch(() => {});
+majPilule(); chargerMeteo();
+setInterval(majPilule, 30000);
+setInterval(chargerMeteo, 15 * 60000);
+
+// ---------- Recherche, gratuit, « Ce soir », accueil ----------
+function passeRecherche(i) {
+  if (!recherche) return true;
+  const hay = norm([texte(i.ev.title), i.lieu.name, i.th.nom, texte(i.ev.description)].join(" "));
+  return recherche.split(" ").every(m => hay.includes(m));
+}
+function detecteGratuit(ev) {
+  const cond = norm(texte(ev.conditions));
+  const src = cond || norm(texte(ev.title) + " " + texte(ev.description).slice(0, 300));
+  return /\b(gratuit|gratuite|gratuits|entree libre|acces libre)\b/.test(src) && !/\d\s?(€|eur)/.test(src);
+}
+const estGratuit = (i) => i.ev.gratuit === undefined ? detecteGratuit(i.ev) : !!i.ev.gratuit;
+$("recherche").addEventListener("input", (e) => { recherche = norm(e.target.value); afficher(); });
+function majCompteurSoir() {
+  const b = document.querySelector('.periodes button[data-p="soir"]'); if (!b) return;
+  const n = construire("soir").length;
+  b.innerHTML = "Ce soir" + (n ? ` <span class="n">${n}</span>` : "");
+}
+function accueil() {
+  const h = +new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", hour12: false, timeZone: TZ }) % 24;
+  return h < 6 ? "Une nuit tranquille à Rennes ?" : h < 12 ? "Que faire ce matin à Rennes ?" : h < 18 ? "Que faire cet après-midi à Rennes ?" : "Que faire ce soir à Rennes ?";
+}
+
+// ---------- Survol carte <-> liste, partage, agenda, toast ----------
+function lueurPin(cle, on) { const m = marqueurs.get(cle); m && m.getElement() && m.getElement().firstChild.classList.toggle("hov", on); }
+function lueurLigne(cle, on) { const r = document.querySelector(`.ligne[data-cle="${CSS.escape(cle)}"]`); r && r.classList.toggle("hov", on); }
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
+async function partager(i) {
+  const { ev, t, lieu } = i, titre = texte(ev.title) || "Sortie à Rennes";
+  const url = lien(ev) || (location.origin + location.pathname);
+  const txt = `${titre} · ${jourLong(t.begin)} à ${heure(t.begin)}${lieu.name ? " · " + lieu.name : ""}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: titre, text: txt, url }); return; }
+    await navigator.clipboard.writeText(txt + "\n" + url); toast("Lien copié");
+  } catch (e) { if (!e || e.name !== "AbortError") toast("Partage impossible sur cet appareil"); }
+}
+function exporterIcs(i) {
+  const { ev, t, lieu } = i, titre = texte(ev.title) || "Sortie à Rennes", url = lien(ev);
+  const d1 = dt(t.begin), d2 = t.end ? dt(t.end) : new Date(d1.getTime() + 2 * 3600e3);
+  const z = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const e = (x) => String(x || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ma Rennes//FR", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    "UID:" + i.cle.replace(/[^\w:.-]/g, "") + "@ma-rennes", "DTSTAMP:" + z(new Date()), "DTSTART:" + z(d1), "DTEND:" + z(d2),
+    "SUMMARY:" + e(titre),
+    lieu.name ? "LOCATION:" + e([lieu.name, lieu.city].filter(Boolean).join(", ")) : null,
+    url ? "URL:" + url : null,
+    "DESCRIPTION:" + e("Trouvé sur Ma Rennes" + (url ? " : " + url : "")),
+    "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([l.join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" }));
+  a.download = "sortie-ma-rennes.ics"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Fichier agenda téléchargé");
+}
+
+// ---------- Paysage smartphone : liste repliable ----------
+function majBoutonListe() {
+  const repliee = document.body.classList.contains("liste-repliee");
+  $("btnListe").textContent = repliee ? `Voir les ${courants.length} sorties` : "Masquer la liste";
+}
+$("btnListe").onclick = () => {
+  document.body.classList.toggle("liste-repliee");
+  $("colonne").classList.toggle("is-collapsed", document.body.classList.contains("liste-repliee"));
+  majBoutonListe();
+  setTimeout(() => map.invalidateSize(), 260);
+};
+LAND.addEventListener && LAND.addEventListener("change", () => setTimeout(() => map.invalidateSize(), 260));
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setCran("peek");

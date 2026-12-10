@@ -2,11 +2,22 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self'; connect-src https://api.openagenda.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self'; connect-src https://api.openagenda.com https://api.open-meteo.com https://api-adresse.data.gouv.fr; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1A365D">
-<meta name="description" content="Ma Rennes : que se passe-t-il autour de moi, maintenant, à Rennes ?">
+<meta name="description" content="Concerts, expos, cinéma, spectacles… Que faire à Rennes aujourd'hui, ce soir ou ce week-end ? Toutes les sorties sur une carte.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Ma Rennes">
+<meta property="og:title" content="Ma Rennes · l'agenda de vos sorties et événements">
+<meta property="og:description" content="Concerts, expos, cinéma, spectacles… Que faire à Rennes aujourd'hui, ce soir ou ce week-end ? Toutes les sorties sur une carte.">
+<meta property="og:url" content="https://olegrandol.github.io/Ma_Rennes/">
+<meta property="og:image" content="https://olegrandol.github.io/Ma_Rennes/img/og-ma-rennes.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ma Rennes, l'agenda de vos sorties et événements, avec la silhouette de Rennes">
+<meta name="twitter:card" content="summary_large_image">
 <title>Ma Rennes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -18,9 +29,17 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <!-- Fond de carte aux couleurs de la charte : terre crème, eau bleu-gris, routes claires ; espaces verts en vert foncé -->
+  <filter id="mr-carto" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0.5812 0.3688 0.0411 0 0.0366 0.1134 0.8302 0.0402 0 0.0366 0.1100 0.3560 0.5046 0 0.0366 0 0 0 1 0" result="fond"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0.19 0 0 0 0 0.38 0 0 0 0 0.25 -21.083 38.795 -8.030 0 -11.597" result="vert"/>
+    <feComposite in="vert" in2="fond" operator="over"/>
+  </filter>
+</svg>
 <div id="map"></div>
 
-<aside id="colonne">
+<aside id="colonne" class="events-sidebar">
 <div id="haut">
   <div class="bandeau">
     <div class="entete">
@@ -30,14 +49,16 @@
       </picture>
       <div class="silhouette" role="img" aria-label="Silhouette de Rennes : Portes Mordelaises, cathédrale, maisons à pans de bois, Opéra, Hôtel de Ville, Champs Libres"></div>
     </div>
+    <div class="pilule" id="pilule" aria-label="Date, heure, position et météo"></div>
     <h3 class="rub">Quand</h3>
     <div class="periodes" role="group" aria-label="Période">
       <button data-p="jour" class="actif">Aujourd'hui</button>
       <button data-p="soir">Ce soir</button>
+      <button data-p="weekend">Week-end</button>
       <button data-p="7j">7 jours</button>
       <button data-p="mois">Mois</button>
       <label class="cal" id="cal" title="Choisir un jour">
-        <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><span class="txtcal">Choisir un jour</span>
         <input type="date" id="jourChoisi" aria-label="Choisir un jour">
       </label>
     </div>
@@ -65,10 +86,17 @@
         <button id="triProche">Proches</button>
       </div>
     </div>
+    <input id="recherche" type="search" placeholder="Rechercher une sortie, un lieu…" aria-label="Rechercher une sortie ou un lieu" autocomplete="off" enterkeyhint="search">
+  </div>
+  <div id="geoBanniere" hidden>
+    <span>Afficher la météo et les sorties proches de vous ?</span>
+    <span class="geo-btns"><button type="button" id="geoOui">Activer</button><button type="button" id="geoPlusTard">Plus tard</button></span>
   </div>
   <div id="liste"></div>
 </section>
 </aside>
+<button type="button" class="toggle-sidebar-btn" id="btnListe">Masquer la liste</button>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <dialog id="dReg">
   <h2>Réglages</h2>
@@ -87,6 +115,7 @@
     <button class="prim" id="btnOk">Enregistrer et charger</button>
     <button id="btnDiag">Diagnostic</button>
     <button id="btnAutres">Autres agendas</button>
+    <button id="btnApropos">À propos</button>
     <button id="btnDefaut">Valeurs par défaut</button>
     <button id="btnFermeReg">Fermer</button>
   </div>
@@ -106,6 +135,19 @@
   <div class="rang"><button id="btnFermeAutres">Fermer</button></div>
 </dialog>
 
+<dialog id="dApropos" class="apropos">
+  <h2>À propos de Ma Rennes</h2>
+  <p>L'agenda de vos sorties et événements à Rennes : une carte, ce qui se passe maintenant, ce soir ou ce week-end. Un projet personnel, gratuit, sans publicité et sans but lucratif. Prototype v0.14.</p>
+  <h3>D'où viennent les données</h3>
+  <p>Les sorties viennent d'<a href="https://openagenda.com/" target="_blank" rel="noopener">OpenAgenda</a> et de ses agendas partenaires, sous Licence Ouverte 2.0 : la source et la licence sont rappelées sur chaque sortie. Le fond de carte est © les <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs d'OpenStreetMap</a>.</p>
+  <p>Les salles de cinéma sont placées sur la carte avec un lien vers leur page Ciné35 : Ma Rennes ne reprend aucun horaire.</p>
+  <h3>Vie privée</h3>
+  <p>Pas de compte, pas de cookies, pas de statistiques. La météo vient d'<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>, demandée pour Rennes (ou pour votre position si vous l'activez). Votre position n'est jamais demandée sans votre accord : elle reste sur votre appareil pour trier les sorties par distance, et seule la commune est cherchée auprès de la Base Adresse Nationale (adresse.data.gouv.fr). Vos réglages et la dernière liste chargée sont gardés dans votre navigateur pour fonctionner hors ligne. Les services de cartes, d'agendas et de météo voient, comme pour tout site, votre adresse IP.</p>
+  <h3>Une erreur, une idée ?</h3>
+  <p><a href="https://github.com/olegrandol/Ma_Rennes/issues" target="_blank" rel="noopener">Signaler un problème ou proposer une amélioration</a> · <a href="https://github.com/olegrandol/Ma_Rennes" target="_blank" rel="noopener">Code source</a></p>
+  <div class="rang"><button id="btnFermeApropos">Fermer</button></div>
+</dialog>
+
 <dialog id="dDiag">
   <h2>Diagnostic des données</h2>
   <pre id="diagTxt">Aucune donnée chargée.</pre>
@@ -114,6 +156,7 @@
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="config.js"></script>
+<script src="cinemas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

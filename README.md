@@ -2,7 +2,7 @@
 
 Que se passe-t-il autour de moi, maintenant, à Rennes ? Une carte des sorties du jour, du soir, de la semaine ou du mois, avec itinéraire en un geste.
 
-Prototype v0.11 (charte graphique, disposition PC) : application web installable (PWA), sans compte, sans publicité, sans suivi.
+Prototype v0.14 : application web installable (PWA), sans compte, sans publicité, sans suivi.
 
 ## Charte graphique
 
@@ -28,6 +28,24 @@ Images : `img/logo-ma-rennes.png` et `img/silhouette-rennes.png` sont découpée
 
 Sous 960 px, c'est la disposition téléphone (carte plein écran et panneau qui coulisse). Les réglages se trouvent dans `@media (min-width: 960px)` à la fin de `style.css`.
 
+## Fonctions
+
+- **Périodes :** Aujourd'hui, Ce soir, Week-end (samedi et dimanche, ou ce qu'il en reste), 7 jours, Mois, ou un jour au choix.
+- **Pastilles « En cours » et « Dans 45 min »** sur les sorties imminentes (mises à jour chaque minute).
+- **Salles de cinéma :** quand la pastille « Cinéma » est active, le Cinéma Arvor, Pathé Rennes et le Cinéma du TNB apparaissent sur la carte (repère popcorn) et en tête de liste, avec un lien vers leur page Ciné35 et leur site. Aucun horaire n'est repris. Les données sont dans `cinemas.js` (adresse, coordonnées, liens) : pour ajouter une salle, copier un bloc.
+- **Aperçu du lien** (titre, description, image `img/og-ma-rennes.png`) quand l'adresse est collée dans un message ou un e-mail. Les balises `og:` sont dans `index.html` et contiennent l'adresse du site : à changer si le site déménage.
+- **Page « À propos »** (réglages ou bas de liste) : crédits, vie privée, signalement d'un problème (Issues GitHub).
+- **Pilule temps réel** (date · heure · position · météo) : en haut à droite de la carte sur PC, sous le logo sur mobile. Météo : Open-Meteo.com (sans clé), pour Rennes ou pour la position de l'utilisateur.
+- **Position « douce »** : aucune demande au chargement. Une bannière en haut de la liste propose « Activer / Plus tard » (`localStorage` : clé `marennes_geo_consent`, valeurs `granted` ou `denied`). Le clic sur « 📍 Rennes » ou sur le bouton de position fait la même chose. À l'acceptation : la commune est cherchée sur api-adresse.data.gouv.fr, la carte se recentre, le tri « Proches » s'active et l'événement `marennes:location` (`detail : { lat, lon, label }`) est émis.
+- **Filtres :** « Ce soir » en rouge brique avec compteur ; recherche libre (titre, lieu, thème) ; pastille « 🆓 Gratuit » (détection par mots-clés dans les conditions ou la description : à vérifier, ce n'est pas une donnée officielle).
+- **Cartes d'événements** (fond blanc sur fond crème) : bordure rouge brique au survol ou à la sélection, avec surbrillance du repère sur la carte ; boutons Partager (partage du téléphone, sinon copie du lien) et Agenda (fichier .ics).
+- **Smartphone en paysage** (hauteur ≤ 520 px) : en-tête de 44 px (logo, périodes, pilule), catégories sur une ligne, liste étroite à gauche et repliable (bouton « Masquer la liste » / « Voir les N sorties »), carte sur le reste. La recherche y est masquée pour gagner de la place.
+- **Fond de carte :** filtre SVG `#mr-carto` (dans `index.html`) : terre crème, eau bleu-gris, routes claires, **espaces verts en vert foncé** (masque calculé sur les couleurs vertes d'OpenStreetMap). Les couleurs se règlent dans les matrices du filtre.
+
+## Services externes contactés
+
+OpenAgenda (sorties), OpenStreetMap (tuiles de carte), Open-Meteo (météo) et, seulement si la position est acceptée, api-adresse.data.gouv.fr (nom de la commune). Ces adresses sont listées dans la politique de sécurité (`connect-src` et `img-src`) de `index.html` : toute nouvelle source doit y être ajoutée.
+
 ## Sources
 
 - Données : OpenAgenda. Pour ajouter l'agenda de Sortir ! Rennes Métropole : Réglages, chercher « Sortir », Ajouter.
@@ -49,6 +67,17 @@ Ne jamais mettre la clé secrète dans ce dossier.
 ## Mettre en ligne
 
 Tout le dossier est statique : le déposer tel quel sur un hébergeur de pages statiques (GitHub Pages, Netlify, Cloudflare Pages).
+
+Site actuel : GitHub Pages, dépôt `olegrandol/Ma_Rennes`, adresse https://olegrandol.github.io/Ma_Rennes/
+
+### Mettre à jour le site
+
+1. Dans le dépôt GitHub : Add file, puis Upload files, et glisser les fichiers de la mise à jour (même nom = remplacement, les dossiers `img/` etc. sont respectés).
+2. **Ne pas remplacer `config.js` du dépôt** : il contient la clé publique OpenAgenda, alors que celui du zip contient une valeur factice.
+3. Commit changes, attendre une à deux minutes, puis Ctrl+F5 sur le site (le cache hors ligne garde l'ancienne version tant que la page n'est pas rechargée).
+4. Si un fichier est ajouté ou renommé, l'ajouter aussi à la liste `SHELL` de `sw.js` et changer le numéro de `CACHE` pour que les téléphones se mettent à jour.
+
+Le site est pour l'instant masqué des moteurs de recherche (`noindex` dans `index.html`). Retirer cette ligne pour le rendre trouvable.
 
 ## Installer sur un téléphone
 

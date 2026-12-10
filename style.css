@@ -6,20 +6,23 @@
   src: url("fonts/instrument-sans-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Instrument Sans"; font-weight: 600; font-style: normal; font-display: swap;
   src: url("fonts/instrument-sans-latin-600-normal.woff2") format("woff2"); }
+
   :root {
-    /* Charte Ma Rennes */
-    --marine: #1A365D;     /* structure : titres, bouton actif, bordures de rubriques */
-    --brique: #C53030;     /* action et temps fort : boutons principaux, « Ce soir » */
-    --ardoise: #4A6B82;    /* soutien : boutons secondaires, sous-titres, métadonnées */
-    --creme: #F7F4EF;      /* surface légèrement chaude */
+    /* Charte Ma Rennes « Tradition rennaise » */
+    --marine: #1A365D;     /* structure : titres, bouton actif, filets */
+    --brique: #C53030;     /* accent : « Ce soir », temps forts, carte active */
+    --ardoise: #4A6B82;    /* soutien : métadonnées, lieux, boutons secondaires */
+    --creme: #F7F4EF;      /* fond chaud du panneau */
     --blanc: #FFFFFF;
+    --mr-navy: var(--marine); --mr-brick: var(--brique); --mr-slate: var(--ardoise);
+    --mr-bg-warm: var(--creme); --mr-surface: var(--blanc); --mr-border: #D9E2EC;
     --ink: var(--marine);
     --ink-2: var(--ardoise);
     --brume: var(--creme);
-    --ligne: #E4DED4;
+    --ligne: var(--mr-border);
     --vilaine: var(--brique);
     --ombre: 26,54,93;     /* marine en rgb, pour les ombres */
-    --vis: 168px;          /* hauteur visible du panneau */
+    --vis: 168px;          /* hauteur visible du panneau (mobile portrait) */
     --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
     --texte: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
   }
@@ -27,40 +30,60 @@
   html, body { height: 100%; margin: 0; overflow: hidden; }
   body { font: 15px/1.4 var(--texte); color: var(--ink); background: var(--brume); }
   button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid var(--vilaine); outline-offset: 2px; }
 
-  #map { position: fixed; inset: 0; z-index: 0; background: #E9E5DC; }
+  /* ---- Carte ---- */
+  #map { position: fixed; inset: 0; z-index: 0; background: #F1EDE5; }
+  .leaflet-container { background: #F1EDE5; }
+  /* Fond de carte : filtre SVG « mr-carto » (index.html). Terre crème, eau bleu-gris, espaces verts en vert foncé. */
+  .leaflet-tile { filter: url(#mr-carto); }
   .leaflet-bottom { bottom: var(--vis); transition: bottom .28s ease; }
   .leaflet-control-attribution { font-size: 10px; }
+  .leaflet-control-zoom { display: none; }
 
-  /* ---- Haut : marque + période + thèmes ---- */
+  /* ---- Haut : marque + pilule + période + thèmes ---- */
+  #colonne { display: contents; }   /* mobile portrait : haut et panneau flottent sur la carte */
   #haut { position: fixed; z-index: 500; left: 0; right: 0; top: 0;
           padding: calc(10px + env(safe-area-inset-top)) 10px 0; pointer-events: none; }
-  #haut > * { max-width: 760px; margin-left: auto; margin-right: auto; }
-  #haut > * { pointer-events: auto; }
-  .bandeau { background: var(--blanc); border-radius: 18px; overflow: hidden;
-             box-shadow: 0 6px 24px rgba(var(--ombre),.16); }
-  /* Bandeau de marque : mot-symbole à gauche, silhouette de Rennes qui se pose sur le filet marine */
+  #haut > * { max-width: 760px; margin-left: auto; margin-right: auto; pointer-events: auto; }
+  .bandeau { background: var(--blanc); border-radius: 18px; overflow: hidden; box-shadow: 0 6px 24px rgba(var(--ombre),.16); }
   .entete { display: flex; align-items: flex-end; gap: 14px; padding: 12px 14px 0 16px; border-bottom: 4px solid var(--marine); }
-  #colonne { display: contents; }   /* mobile : la colonne n'existe pas, haut et panneau flottent sur la carte */
   .logo-pic { display: block; flex: none; align-self: center; margin-bottom: 8px; }
   .logo { display: block; height: 28px; width: auto; }
-  .rub { display: none; }
-  .leaflet-control-zoom { display: none; }
   .silhouette { flex: 1; min-width: 0; height: 46px; background: url("img/silhouette-rennes.png") left bottom / auto 100% no-repeat; }
-  .periodes { display: flex; gap: 5px; padding: 10px 10px 12px; align-items: center; }
-  .periodes button { border: 1.5px solid var(--ardoise); background: var(--blanc); padding: 6px 9px; border-radius: 999px; font-weight: 600; font-size: .84rem; white-space: nowrap; color: var(--ardoise); }
+  .rub { display: none; }
+
+  /* Pilule « temps réel » : date · heure · position · météo */
+  .pilule { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: calc(100% - 20px); margin: 9px 10px 0;
+            padding: 3px 11px; background: var(--mr-bg-warm); border: 1px solid var(--mr-slate); border-radius: 999px;
+            color: var(--mr-navy); font: 600 .74rem/1.5 var(--texte); white-space: nowrap; overflow: hidden; }
+  .pilule button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .pilule button:hover { color: var(--mr-brick); }
+
+  /* Périodes : une ligne qui défile sur mobile (le calendrier est au bout) */
+  .periodes { display: flex; flex-wrap: nowrap; gap: 5px; padding: 9px 8px 12px; align-items: center; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .periodes::-webkit-scrollbar { display: none; }
+  .periodes button { flex: none; border: 1.5px solid var(--mr-slate); background: var(--mr-surface); padding: 6px 8px; border-radius: 999px;
+                     font-weight: 600; font-size: .8rem; white-space: nowrap; color: var(--mr-navy); }
   .periodes button:hover { background: var(--creme); }
-  .periodes button.actif { background: var(--marine); border-color: var(--marine); color: #fff; }
-  /* « Ce soir » : le temps fort, seul filtre en rouge brique */
-  .periodes button[data-p="soir"] { border-color: var(--brique); color: var(--brique); }
-  .periodes button[data-p="soir"]:hover { background: #FBEDEC; }
-  .periodes button[data-p="soir"].actif { background: var(--brique); border-color: var(--brique); color: #fff; }
+  .periodes button.actif { background: var(--mr-navy); border-color: var(--mr-navy); color: #fff; }
+  /* « Ce soir » : le temps fort, en rouge brique avec son compteur */
+  .periodes button[data-p="soir"] { background: var(--mr-brick); border-color: var(--mr-brick); color: #fff; display: inline-flex; align-items: center; gap: 5px; }
+  .periodes button[data-p="soir"]:hover { background: #AE2A2A; }
+  .periodes button[data-p="soir"] .n { background: #fff; color: var(--mr-brick); border-radius: 999px; padding: 0 6px; font-size: .68rem; font-weight: 800; line-height: 1.55; }
+  .periodes button[data-p="soir"].actif { background: var(--mr-brick); border-color: var(--mr-brick); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--mr-brick); }
+  .periodes .cal { position: relative; display: grid; place-items: center; flex: none; width: 38px; align-self: stretch; margin: 0; border: 1.5px solid var(--mr-slate); border-radius: 999px; background: var(--blanc); cursor: pointer; }
+  .periodes .cal svg { width: 18px; height: 18px; stroke: var(--mr-slate); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .periodes .cal.actif { background: var(--mr-navy); border-color: var(--mr-navy); } .periodes .cal.actif svg { stroke: #fff; }
+  .periodes .cal input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; border: 0; }
+  .txtcal { display: none; }
+
+  /* Pastilles de thèmes */
   #chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 2px 6px; scrollbar-width: none; }
   #chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; border: 1.5px solid rgba(74,107,130,.35); background: var(--blanc); border-radius: 999px; padding: 6px 11px 6px 8px;
-          font-weight: 500; font-size: .86rem; display: flex; align-items: center; gap: 6px;
-          box-shadow: 0 2px 10px rgba(var(--ombre),.16); }
+          font-weight: 500; font-size: .86rem; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 10px rgba(var(--ombre),.16); white-space: nowrap; }
   .chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
   .chip b { font-weight: 600; color: var(--ink-2); }
   .chip:hover { border-color: var(--marine); }
@@ -68,63 +91,79 @@
   .chip.actif b { color: #C9D6E2; }
 
   /* ---- Boutons flottants ---- */
-  #fabs { position: fixed; z-index: 500; right: 10px; bottom: calc(var(--vis) + 30px); display: flex; flex-direction: column; gap: 10px;
-          transition: bottom .28s ease; }
-  .fab { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--blanc); display: grid; place-items: center;
-         box-shadow: 0 4px 16px rgba(var(--ombre),.22); }
+  #fabs { position: fixed; z-index: 500; right: 10px; bottom: calc(var(--vis) + 30px); display: flex; flex-direction: column; gap: 10px; transition: bottom .28s ease; }
+  .fab { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--blanc); display: grid; place-items: center; box-shadow: 0 4px 16px rgba(var(--ombre),.22); }
   .fab svg { width: 22px; height: 22px; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .fab.actif { background: var(--vilaine); } .fab.actif svg { stroke: #fff; }
+  .toggle-sidebar-btn { display: none; }
 
-  /* ---- Panneau ---- */
+  /* ---- Panneau : fond crème, cartes blanches ---- */
   #panneau { position: fixed; z-index: 600; left: 0; right: 0; bottom: 0; height: var(--vis);
-             background: var(--blanc); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(var(--ombre),.2);
+             background: var(--mr-bg-warm); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(var(--ombre),.2);
              display: flex; flex-direction: column; transition: height .28s ease; max-width: 760px; margin: 0 auto; }
   #panneau.glisse { transition: none; }
   #tete { padding: 8px 18px 10px; touch-action: none; cursor: grab; user-select: none; }
-  #poignee { width: 42px; height: 5px; border-radius: 3px; background: var(--ligne); margin: 0 auto 10px; }
-  #tete h2 { margin: 0; font: 800 1.35rem/1.1 var(--display); letter-spacing: -.02em; color: var(--marine); }
-  #tete .sous { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; color: var(--ink-2); font-size: .88rem; }
-  .periodes .cal { position: relative; display: grid; place-items: center; flex: none; width: 38px; align-self: stretch; border: 1.5px solid var(--ardoise); border-radius: 999px; background: var(--blanc); cursor: pointer; }
-  .periodes .cal svg { width: 18px; height: 18px; stroke: var(--ardoise); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .periodes .cal.actif { background: var(--marine); border-color: var(--marine); } .periodes .cal.actif svg { stroke: #fff; }
-  .periodes .cal input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; border: 0; }
-  .tri { display: flex; gap: 2px; background: var(--brume); border-radius: 10px; padding: 2px; }
-  .tri button { border: 0; background: none; padding: 4px 10px; border-radius: 8px; font-size: .82rem; font-weight: 600; color: var(--ink-2); }
-  .tri button.actif { background: var(--blanc); color: var(--marine); box-shadow: 0 1px 4px rgba(var(--ombre),.18); }
-  #liste { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(24px + env(safe-area-inset-bottom)); }
+  #poignee { width: 42px; height: 5px; border-radius: 3px; background: var(--mr-border); margin: 0 auto 10px; }
+  #tete h2 { margin: 0; font: 800 1.35rem/1.1 var(--display); letter-spacing: -.02em; color: var(--mr-navy); }
+  #tete .sous { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; color: var(--mr-slate); font-size: .88rem; }
+  .tri { display: flex; gap: 2px; background: rgba(var(--ombre),.07); border-radius: 10px; padding: 2px; }
+  .tri button { border: 0; background: none; padding: 4px 10px; border-radius: 8px; font-size: .82rem; font-weight: 600; color: var(--mr-slate); }
+  .tri button.actif { background: var(--blanc); color: var(--mr-navy); box-shadow: 0 1px 4px rgba(var(--ombre),.18); }
+  #recherche { width: 100%; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--mr-border); border-radius: 999px; background: var(--blanc);
+               font: inherit; font-size: .9rem; color: var(--mr-navy); -webkit-appearance: none; appearance: none; cursor: text; }
+  #recherche::placeholder { color: var(--mr-slate); opacity: .8; }
+  #geoBanniere { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 14px 8px; padding: 8px 10px 8px 12px;
+                 background: var(--blanc); border-left: 3px solid var(--mr-slate); border-radius: 8px; font-size: .8rem; color: var(--mr-slate); box-shadow: 0 1px 4px rgba(var(--ombre),.1); }
+  .geo-btns { display: flex; align-items: center; gap: 8px; flex: none; }
+  #geoOui { border: 0; background: var(--mr-navy); color: #fff; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: .78rem; }
+  #geoPlusTard { border: 0; background: none; padding: 4px; color: var(--mr-slate); font-size: .78rem; text-decoration: underline; }
+  #panneau[data-cran="peek"] #recherche, #panneau[data-cran="peek"] #geoBanniere { display: none; }
+  #liste { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px calc(24px + env(safe-area-inset-bottom)); }
 
-  .sep { margin: 14px 0 2px; padding-left: 8px; border-left: 3px solid var(--brique); font: 700 .82rem var(--texte); color: var(--marine); }
-  .ligne { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--ligne); cursor: pointer; }
-  .ligne:first-child, .sep + .ligne { border-top: 0; }
-  .quand b { display: block; color: var(--marine); font: 800 1.15rem/1.1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-  .quand span { display: block; font-size: .76rem; color: var(--ink-2); margin-top: 2px; }
-  .quand.long b { font: 600 .82rem/1.2 var(--texte); color: var(--ardoise); }
-  .quoi h3 { margin: 0; font: 600 1rem/1.25 var(--texte); }
-  .quoi p { margin: 3px 0 0; color: var(--ink-2); font-size: .86rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .quoi p i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+  .sep { margin: 14px 0 8px; padding-left: 8px; border-left: 3px solid var(--mr-brick); font: 700 .82rem var(--texte); color: var(--mr-navy); }
+  .ligne { display: grid; grid-template-columns: 76px 1fr; gap: 10px; padding: 12px 14px 12px 12px; margin: 0 0 8px;
+           background: var(--mr-surface); border: 2px solid transparent; border-radius: 10px; box-shadow: 0 1px 5px rgba(var(--ombre),.1); cursor: pointer; transition: border-color .12s; }
+  .ligne.hov, .ligne.sel { border-color: var(--mr-brick); }
+  @media (hover: hover) { .ligne:hover { border-color: var(--mr-brick); } }
+  .quand b { display: block; color: var(--mr-navy); font: 800 1.15rem/1.1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .quand span { display: block; font-size: .76rem; color: var(--mr-slate); margin-top: 2px; }
+  .quand.long b { font: 600 .82rem/1.2 var(--texte); color: var(--mr-slate); }
+  .quand .badge { display: inline-block; margin-top: 5px; padding: 2px 6px; border-radius: 999px; background: #FBEDEC; color: var(--mr-brick); font: 700 .64rem/1.35 var(--texte); white-space: nowrap; }
+  .quand .badge.now { background: var(--mr-brick); color: #fff; }
+  .quoi h3 { margin: 0; font: 700 1rem/1.25 var(--texte); color: var(--mr-navy); }
+  .quoi p { margin: 3px 0 0; color: var(--mr-slate); font-size: .86rem; }
+  .quoi p i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: 0; }
   .actions { display: none; margin-top: 10px; }
-  .ligne.sel .actions { display: block; }
-  .ligne.sel .quand b { color: var(--vilaine); }
+  .ligne.sel .actions, .ligne.salle .actions { display: block; }
+  .ligne.sel .quand b { color: var(--mr-brick); }
   .boutons { display: flex; gap: 6px; flex-wrap: wrap; }
-  .boutons a { text-decoration: none; padding: 8px 12px; border-radius: 10px; background: var(--brume); color: var(--marine); font-weight: 600; font-size: .86rem; }
-  .boutons a.go { background: var(--vilaine); color: #fff; }
-  .source { margin-top: 8px; font-size: .74rem; color: var(--ink-2); }
+  .boutons a, .boutons button { border: 0; text-decoration: none; padding: 8px 12px; border-radius: 10px; background: var(--mr-bg-warm); color: var(--mr-navy); font-weight: 600; font-size: .86rem; }
+  .boutons a.go { background: var(--mr-brick); color: #fff; }
+  .source { margin-top: 8px; font-size: .74rem; color: var(--mr-slate); }
 
-  .vide { padding: 28px 4px; text-align: center; color: var(--ink-2); }
-  .vide b { display: block; color: var(--ink); font: 800 1.1rem var(--display); margin-bottom: 4px; }
-  .vide button { margin-top: 12px; border: 0; background: var(--brique); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; }
-  .credit { margin-top: 18px; font-size: .74rem; color: var(--ink-2); }
+  .vide { padding: 22px 4px; text-align: center; color: var(--mr-slate); }
+  .vide b { display: block; color: var(--mr-navy); font: 800 1.1rem var(--display); margin-bottom: 4px; }
+  .vide-ville { display: block; width: min(260px, 70%); height: auto; margin: 0 auto 12px; }
+  .vide button { margin-top: 12px; border: 0; background: var(--mr-brick); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; }
+  .credit { margin-top: 18px; font-size: .74rem; color: var(--mr-slate); }
+  .lienbtn { display: inline; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--mr-navy); text-decoration: underline; text-underline-offset: 2px; }
+  .lienbtn:hover { color: var(--mr-brick); }
 
   /* ---- Marqueurs ---- */
   .pin { width: 34px; height: 34px; border-radius: 50% 50% 50% 8px; transform: rotate(-45deg); background: var(--c);
-         border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(var(--ombre),.4); display: grid; place-items: center;
-         transition: transform .15s ease; }
+         border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(var(--ombre),.4); display: grid; place-items: center; transition: transform .15s ease, box-shadow .15s ease; }
   .pin span { transform: rotate(45deg); font-size: 16px; line-height: 1; }
-  .pin.sel { transform: rotate(-45deg) scale(1.3); z-index: 1000; }
+  .pin.hov { transform: rotate(-45deg) scale(1.15); box-shadow: 0 0 0 3px var(--mr-brick), 0 2px 8px rgba(var(--ombre),.4); z-index: 900; }
+  .pin.sel { transform: rotate(-45deg) scale(1.3); box-shadow: 0 0 0 3px var(--mr-brick), 0 2px 8px rgba(var(--ombre),.4); z-index: 1000; }
+  .pin.salle { background: var(--marine); }
+
+  /* ---- Notification ---- */
+  #toast { position: fixed; z-index: 2000; left: 50%; transform: translateX(-50%); bottom: calc(var(--vis) + 16px); max-width: 90vw;
+           background: var(--marine); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: .86rem; box-shadow: 0 6px 20px rgba(var(--ombre),.35); }
 
   /* ---- Dialogues ---- */
   dialog { border: 0; border-radius: 22px; width: min(94vw, 480px); padding: 20px; background: var(--blanc); color: var(--ink);
-           margin: auto auto 10px; box-shadow: 0 20px 60px rgba(var(--ombre),.35); }
+           margin: auto auto 10px; box-shadow: 0 20px 60px rgba(var(--ombre),.35); max-height: 88vh; overflow: auto; }
   dialog::backdrop { background: rgba(var(--ombre),.5); }
   dialog h2 { margin: 0 0 4px; font: 800 1.3rem var(--display); letter-spacing: -.02em; color: var(--marine); }
   label { display: block; font-size: .82rem; font-weight: 600; color: var(--ink-2); margin-top: 12px; }
@@ -134,26 +173,26 @@
   .rang button.prim { background: var(--vilaine); color: #fff; }
   pre { white-space: pre-wrap; font: .82rem/1.45 ui-monospace, Consolas, monospace; background: var(--brume); padding: 10px; border-radius: 12px; max-height: 50vh; overflow: auto; }
   .ag { padding: 9px 0; border-top: 1px solid var(--ligne); font-size: .88rem; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-  .ag button { border: 0; background: var(--marine); color: #fff; border-radius: 9px; padding: 6px 10px; font-weight: 600; flex: none; }
-
   .aide { margin: 8px 0 0; font-size: .82rem; color: var(--ardoise); }
-  .lienbtn { display: inline; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--marine); text-decoration: underline; text-underline-offset: 2px; }
-  .lienbtn:hover { color: var(--brique); }
   .liens { margin-top: 10px; }
   .liens a { display: block; padding: 11px 0; border-top: 1px solid var(--ligne); text-decoration: none; color: inherit; }
   .liens a:first-child { border-top: 0; }
   .liens b { display: block; color: var(--marine); font-weight: 600; }
   .liens span { display: block; margin-top: 2px; font-size: .86rem; color: var(--ardoise); }
   .liens a:hover b { color: var(--brique); }
+  .apropos h3 { margin: 16px 0 4px; font: 800 1rem/1.2 var(--display); color: var(--marine); }
+  .apropos p { margin: 6px 0; font-size: .9rem; line-height: 1.5; color: var(--ardoise); }
+  .apropos a { color: var(--marine); text-underline-offset: 2px; }
+  .apropos a:hover { color: var(--brique); }
 
   /* ======================================================================
-     Version PC (écran large) : bandeau pleine largeur, colonne de gauche
-     (période, thèmes, liste), carte sur tout le reste.
+     Version PC (écran large) : bandeau pleine largeur (max 130 px), colonne
+     de gauche (période, thèmes, liste), carte sur tout le reste.
      ====================================================================== */
   @media (min-width: 960px) {
     :root {
-      --wc: clamp(400px, 29vw, 460px);                         /* largeur de la colonne */
-      --hb: clamp(88px, calc((100vw - 90px) / 9.6), 152px);    /* hauteur du bandeau : logo + silhouette tiennent toujours */
+      --wc: clamp(440px, 30vw, 500px);                         /* largeur de la colonne */
+      --hb: clamp(88px, calc((100vw - 90px) / 9.6), 130px);    /* hauteur du bandeau : logo + silhouette tiennent toujours */
     }
     #map { inset: var(--hb) 0 0 var(--wc); }
     .leaflet-bottom { bottom: 0; transition: none; }
@@ -170,6 +209,9 @@
     .logo { height: calc(var(--hb) * .56); }
     .silhouette { flex: none; height: calc(var(--hb) - 6px); width: calc((var(--hb) - 6px) * 6.977);
                   background: url("img/silhouette-rennes-xl.webp") left bottom / 100% 100% no-repeat; }
+    /* Pilule temps réel : en haut à droite de la carte, à gauche du zoom */
+    .pilule { position: fixed; z-index: 650; top: calc(var(--hb) + 20px); right: 68px; margin: 0; padding: 4px 13px; font-size: .8rem;
+              box-shadow: 0 4px 16px rgba(var(--ombre),.18); }
 
     /* Colonne de gauche */
     #colonne { display: flex; flex-direction: column; position: fixed; z-index: 600; left: 0; top: 0; bottom: 0; width: var(--wc);
@@ -178,20 +220,79 @@
     #haut > * { max-width: none; margin: 0; }
     .bandeau { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
     .rub { display: block; margin: 0 0 8px; font: 800 1rem/1.1 var(--display); letter-spacing: -.01em; color: var(--marine); }
-    #chips + .rub, .periodes + .rub { margin-top: 0; }
-    .periodes { padding: 0 0 16px; gap: 6px; flex-wrap: wrap; }
-    .periodes button { font-size: .88rem; padding: 7px 11px; }
+    .periodes { padding: 0 0 16px; gap: 5px; flex-wrap: wrap; overflow: visible; }
+    .periodes button { font-size: .84rem; padding: 7px 8px; }
+    .periodes .cal { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: 1 0 100%; width: auto; height: 34px; padding: 0 12px; font-size: .84rem; font-weight: 600; color: var(--ardoise); }
+    .periodes .cal.actif { color: #fff; }
+    .txtcal { display: inline; }
     #chips { flex-wrap: wrap; overflow: visible; padding: 0 0 4px; gap: 6px; }
     .chip { box-shadow: none; }
 
     #panneau { position: static; flex: 1; min-height: 0; height: auto !important; max-width: none; margin: 0;
                border-radius: 0; box-shadow: none; border-top: 1px solid var(--ligne); transition: none; }
     #poignee { display: none; }
+    #panneau[data-cran] #recherche { display: block; } #panneau[data-cran] #geoBanniere { display: flex; }
     #tete { cursor: default; touch-action: auto; padding: 16px 18px 8px; }
-    .ligne:hover { background: var(--creme); margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
-    .ligne.sel { background: var(--creme); margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
 
     #fabs { bottom: 30px; right: 16px; transition: none; }
+    #toast { bottom: 28px; }
     dialog { margin: auto; }
   }
+
+  /* ======================================================================
+     Smartphone en paysage : en-tête compact (44 px), catégories sur une
+     ligne, liste étroite et repliable à gauche, carte sur le reste.
+     ====================================================================== */
+  @media screen and (max-height: 520px) and (orientation: landscape) {
+    :root { --ht: 78px; --lw: clamp(240px, 34vw, 300px); }
+    #map { inset: var(--ht) 0 0 var(--lw); transition: left .25s ease; }
+    body.liste-repliee #map { left: 0; }
+    .leaflet-bottom { bottom: 0; transition: none; }
+    #fabs { bottom: 12px; right: calc(10px + env(safe-area-inset-right)); gap: 8px; transition: none; }
+    .fab { width: 40px; height: 40px; }
+    #toast { bottom: 14px; }
+
+    #haut { position: fixed; z-index: 700; left: 0; right: 0; top: 0; padding: 0; pointer-events: auto; }
+    #haut > * { max-width: none; margin: 0; }
+    .bandeau { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+               border-radius: 0; box-shadow: none; border-bottom: 3px solid var(--marine); overflow: hidden; }
+    .entete { order: 1; padding: 0; border: 0; gap: 0; flex: none; }
+    .silhouette { display: none; }                      /* l'illustration haute est masquée : logo seul */
+    .logo-pic { margin: 0; }
+    .logo { height: 26px; }
+    .periodes { order: 2; flex: 1; min-width: 0; padding: 0; gap: 4px; }
+    .periodes button { padding: 3px 9px; font-size: 11px; }
+    .periodes button[data-p="soir"] .n { font-size: 10px; padding: 0 5px; }
+    .periodes .cal { width: 30px; height: 24px; align-self: center; }
+    #recherche { display: none !important; }   /* place comptée : on garde la liste et les catégories */
+    .pilule { order: 3; flex: none; margin: 0; padding: 2px 8px; font-size: 11px; max-width: none; position: static; box-shadow: none; }
+    .live-date { display: none; }                       /* on garde l'essentiel : heure · position · météo */
+    #chips { height: 34px; padding: 4px calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left)); gap: 4px; align-items: center;
+             background: var(--blanc); box-shadow: 0 3px 10px rgba(var(--ombre),.12); }
+    .chip { padding: 2px 8px 2px 6px; font-size: 11px; gap: 4px; box-shadow: none; }
+    .chip i { width: 8px; height: 8px; }
+
+    #colonne { display: flex; flex-direction: column; position: fixed; z-index: 600; left: 0; top: var(--ht); bottom: 0; width: var(--lw); min-width: 240px;
+               padding-left: env(safe-area-inset-left); background: var(--creme); box-shadow: 4px 0 14px rgba(var(--ombre),.12); transition: width .25s ease; overflow: hidden; }
+    #colonne.is-collapsed { width: 0; min-width: 0; padding: 0; box-shadow: none; }
+    #panneau { position: static; flex: 1; min-height: 0; height: auto !important; width: 100%; max-width: none; margin: 0; border-radius: 0; box-shadow: none; transition: none; }
+    #poignee { display: none; }
+    #tete { padding: 8px 12px 6px; cursor: default; touch-action: auto; }
+    #tete h2 { font-size: 1.05rem; }
+    #tete .sous { font-size: .78rem; margin-top: 2px; }
+    .tri button { padding: 2px 8px; font-size: .74rem; }
+    #panneau[data-cran] #geoBanniere { display: flex; margin: 0 10px 6px; padding: 6px 8px; font-size: .72rem; flex-direction: column; align-items: flex-start; gap: 4px; }
+    #liste { padding: 0 10px 16px; }
+    .ligne { grid-template-columns: 58px 1fr; gap: 8px; padding: 8px 10px; margin-bottom: 6px; }
+    .quand b { font-size: 1rem; }
+    .quoi h3 { font-size: .92rem; }
+    .sep { margin: 10px 0 6px; }
+
+    .toggle-sidebar-btn { display: inline-flex; align-items: center; justify-content: center; position: fixed; z-index: 650; bottom: 12px; left: calc(var(--lw) + 12px);
+                          background: var(--marine); color: #fff; border: 0; border-radius: 20px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+                          box-shadow: 0 2px 8px rgba(0,0,0,.25); transition: left .25s ease; }
+    body.liste-repliee .toggle-sidebar-btn { left: calc(12px + env(safe-area-inset-left)); }
+    dialog { margin: auto; max-height: 92vh; }
+  }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
