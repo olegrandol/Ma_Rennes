@@ -504,35 +504,26 @@ function choisir(cle, opt = {}) {
       map.setView(cible, z, { animate: true });
     }
   }
-    if (opt.liste) {
-    if (!colonneFixe() && cran === "peek") setCran("half");
+  if (opt.liste) {
+    if (document.body.classList.contains("liste-repliee")) {
+      document.body.classList.remove("liste-repliee");
+      $("colonne").classList.remove("is-collapsed");
+      majBoutonListe();
+      setTimeout(() => map.invalidateSize(), 260);
+    }
+    if (!colonneFixe() && cran === "peek") {
+      setCran("half");
+    }
     const liste = $("liste");
     const r = liste && liste.querySelector(`.ligne[data-cle="${CSS.escape(selection)}"]`);
     if (r && liste) {
-      // Place la fiche sélectionnée en haut de la zone d'articles (après le premier .sep s'il existe)
-      const premierSep = liste.querySelector(".sep");
-      if (premierSep && premierSep.nextSibling) {
-        liste.insertBefore(r, premierSep.nextSibling);
-      } else {
-        liste.prepend(r);
-      }
-      requestAnimationFrame(() => {
-        liste.scrollTo({ top: 0, behavior: "smooth" });
-      });
+      setTimeout(() => {
+        const top = Math.max(0, r.offsetTop - liste.offsetTop - 8);
+        liste.scrollTo({ top, behavior: "auto" });
+      }, 60);
     }
   }
-```[cite: 6]
-
-### Deux petits détails à vérifier en plus dans `app.js`
-
-* **Si l'utilisateur reclique sur le marqueur actif** (`selection === null`) : comme `choisir` fait `if (!selection) return;` juste avant `if (opt.liste)`, un second clic désélectionne proprement la fiche. Quand tu relances `afficher()` (changement de période, thème, tri ou recherche), la liste retrouve automatiquement son ordre chronologique ou par distance normal[cite: 6].
-* **En paysage mobile** : si la liste était masquée (`document.body.classList.contains("liste-repliee")`), tu peux ajouter ceci au début de `if (opt.liste)` pour la rouvrir automatiquement :
-  ```javascript
-  if (document.body.classList.contains("liste-repliee")) {
-    $("btnListe").click();
-  }
-  ```[cite: 6]
-
+}
 
 // ---------- Diagnostic ----------
 function diagnostic() {
