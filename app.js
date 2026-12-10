@@ -31,6 +31,7 @@ const marqueurs = new Map();  // clé -> marqueur
 
 const LIBELLE = { jour: "Aujourd'hui", soir: "Ce soir", weekend: "Ce week-end", "7j": "Cette semaine", mois: "Ce mois" };
 const CINES = window.MA_RENNES_CINEMAS || [];
+const aCoords = (c) => typeof c.lat === "number" && typeof c.lon === "number";
 let jourChoisi = null;          // "AAAA-MM-JJ" quand la période est « date »
 const HORIZON_JOURS = 180;
 
@@ -354,6 +355,7 @@ function afficher() {
     pts.push([lieu.latitude, lieu.longitude]);
   });
   salles.forEach(c => {
+    if (!aCoords(c)) return;
     const cle = "salle:" + c.id;
     const m = L.marker([c.lat, c.lon], {
       zIndexOffset: 400,
@@ -377,12 +379,12 @@ function afficher() {
   if (salles.length) {
     liste.appendChild(el("div", "sep", "Salles de cinéma"));
     const ordre = salles.slice();
-    if (pos) ordre.sort((a, b) => distKm(pos, [a.lat, a.lon]) - distKm(pos, [b.lat, b.lon]));
+    if (pos) ordre.sort((a, b) => (aCoords(a) ? distKm(pos, [a.lat, a.lon]) : 1e9) - (aCoords(b) ? distKm(pos, [b.lat, b.lon]) : 1e9));
     ordre.forEach(c => liste.appendChild(ligneSalle(c)));
   }
   if (!courants.length) {
     liste.appendChild(el("div", "vide", salles.length
-      ? "<b>Pas d'événement cinéma</b>Aucune séance spéciale dans les agendas pour cette période. Les horaires des salles sont sur Ciné35."
+      ? "<b>Pas d'événement cinéma</b>Aucune séance spéciale dans les agendas pour cette période. Les horaires des salles sont sur Cine35.com."
       : `<img class="vide-ville" src="img/silhouette-rennes.png" alt="" width="260"><b>${accueil()}</b>Rien de prévu pour cette sélection. Essaie « Week-end », « 7 jours » ou retire un filtre.`));
     liste.appendChild(creditLigne());
     return;
@@ -432,20 +434,25 @@ function majBadges() {
 setInterval(majBadges, 60000);
 
 function ligneSalle(c) {
-  const cle = "salle:" + c.id, lieu = { latitude: c.lat, longitude: c.lon };
-  const dist = pos ? distKm(pos, [c.lat, c.lon]) : null;
+  const cle = "salle:" + c.id;
+  const ok = aCoords(c);
+  const lieu = ok ? { latitude: c.lat, longitude: c.lon } : null;
+  const dist = pos && ok ? distKm(pos, [c.lat, c.lon]) : null;
   const r = el("article", "ligne salle" + (cle === selection ? " sel" : ""));
   r.dataset.cle = cle;
   const c35 = urlSure(c.cine35), site = urlSure(c.site);
+  const goTransit = lieu ? itineraire(lieu, "transit") : null;
+  const goWalk = lieu ? itineraire(lieu, "walking") : null;
+  const lieuTxt = [c.adresse, c.ville || "Rennes"].filter(Boolean).join(", ");
   r.innerHTML = `<div class="quand long"><b>Salle</b></div>` +
     `<div class="quoi"><h3>${esc(c.nom)}</h3>` +
-    `<p>${icone("cinema", "ic ic-s")}${esc(c.adresse)}, Rennes${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
+    `<p>${icone("cinema", "ic ic-s")}${esc(lieuTxt)}${dist != null ? " · " + fmtDist(dist) : ""}</p>` +
     `<div class="actions"><div class="boutons">` +
-    (c35 ? `<a class="go" href="${esc(c35)}" target="_blank" rel="noopener">Séances sur Ciné35</a>` : "") +
+    (c35 ? `<a class="go" href="${esc(c35)}" target="_blank" rel="noopener">Séances sur Cine35.com</a>` : "") +
     (site ? `<a href="${esc(site)}" target="_blank" rel="noopener">Site</a>` : "") +
-    `<a href="${itineraire(lieu, "transit")}" target="_blank" rel="noopener">Y aller</a>` +
-    `<a href="${itineraire(lieu, "walking")}" target="_blank" rel="noopener">À pied</a>` +
-    `</div><div class="source">Horaires : Ciné35 (site externe, contenu non repris)</div></div></div>`;
+    (goTransit ? `<a href="${goTransit}" target="_blank" rel="noopener">Y aller</a>` : "") +
+    (goWalk ? `<a href="${goWalk}" target="_blank" rel="noopener">À pied</a>` : "") +
+    `</div><div class="source">Horaires : Cine35.com (site externe, contenu non repris)</div></div></div>`;
   r.addEventListener("click", (e) => { if (e.target.closest("a")) return; choisir(cle, { vol: true }); });
   r.addEventListener("mouseenter", () => lueurPin(cle, true));
   r.addEventListener("mouseleave", () => lueurPin(cle, false));
