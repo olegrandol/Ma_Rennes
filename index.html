@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self'; connect-src https://api.openagenda.com https://api.open-meteo.com https://api-adresse.data.gouv.fr; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self'; connect-src https://api.openagenda.com https://api.open-meteo.com https://api-adresse.data.gouv.fr https://ma-rennes.goatcounter.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1A365D">
@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <!-- Fond de carte aux couleurs de la charte : terre crème, eau bleu-gris, routes claires ; espaces verts en vert foncé -->
@@ -38,6 +39,10 @@
   </filter>
 </svg>
 <div id="map"></div>
+<!-- ... reste du contenu de <body> ... -->
+<script data-goatcounter="https://ma-rennes.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+
 
 <aside id="colonne" class="events-sidebar">
 <div id="haut">
