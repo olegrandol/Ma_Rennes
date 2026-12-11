@@ -37,7 +37,7 @@
   #map { position: fixed; inset: 0; z-index: 0; background: #F1EDE5; }
   .leaflet-container { background: #F1EDE5; }
   /* Fond de carte : filtre SVG « mr-carto » (index.html). Terre crème, eau bleu-gris, espaces verts en vert foncé. */
-  .leaflet-tile { filter: url(#mr-carto); }
+  .leaflet-tile, .leaflet-tile-pane { filter: url(#mr-carto); }
   .leaflet-bottom { bottom: var(--vis); transition: bottom .28s ease; }
   .leaflet-control-attribution { font-size: 10px; }
   .leaflet-control-zoom { display: none; }
@@ -310,3 +310,4 @@
 .tri button { display: inline-flex; align-items: center; gap: 4px; }
 .boutons button { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-height: 520px) { .ic { width: 18px; height: 18px; } .pin .ic-pin { width: 20px; height: 20px; } }
+```[cite: 1]
