@@ -104,3 +104,5 @@ Le site est pour l'instant masqué des moteurs de recherche (`noindex` dans `ind
 - Carte : Leaflet 1.9.4, licence BSD-2 (`vendor/leaflet/LICENSE`).
 - Polices : Bricolage Grotesque et Instrument Sans, licence SIL OFL (`fonts/`).
 - Développé avec l'aide d'une IA (Claude, Anthropic), à titre de prototype.
+
+*: Contact : olegrand.apps@gmail.com
