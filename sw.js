@@ -1,4 +1,4 @@
-const CACHE = "ma-rennes-v0-17";
+const CACHE = "ma-rennes-v0-18";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png",

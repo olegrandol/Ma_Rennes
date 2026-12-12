@@ -38,11 +38,8 @@
     <feComposite in="vert" in2="fond" operator="over"/>
   </filter>
 </svg>
-<div id="map"></div>
-<!-- ... reste du contenu de <body> ... -->
-<script data-goatcounter="https://ma-rennes.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-</body>
 
+<div id="map"></div>
 
 <aside id="colonne" class="events-sidebar">
 <div id="haut">
@@ -76,7 +73,7 @@
   <button class="fab" id="btnPos" aria-label="Ma position">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
   </button>
-  <button class="fab" id="btnReg" aria-label="Réglages">
+  <button class="fab" id="btnReg" aria-label="Réglages" hidden>
     <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
   </button>
 </div>
@@ -106,9 +103,7 @@
 <dialog id="dReg">
   <h2>Réglages</h2>
   <label for="cle">Clé publique OpenAgenda (optionnel — clé par défaut active)</label>
-  <input id="cle" type="password" placeholder="Clé par défaut configurée" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <label for="cle">Clé publique OpenAgenda (oa_pk_…)</label>
-  <input id="cle" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <input id="cle" type="password" placeholder="Clé par défaut configurée (oa_pk_…)" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="uids">Agendas (UID séparés par une virgule)</label>
   <input id="uids" inputmode="numeric" autocomplete="off">
   <label for="ville">Filtrer sur une ville (facultatif)</label>
@@ -144,14 +139,14 @@
 
 <dialog id="dApropos" class="apropos">
   <h2>À propos de Ma Rennes</h2>
-  <p>L'agenda de vos sorties et événements à Rennes : une carte, ce qui se passe maintenant, ce soir ou ce week-end. Un projet personnel, gratuit, sans publicité et sans but lucratif. Prototype v0.15.</p>
+  <p>L'agenda de vos sorties et événements à Rennes : une carte, ce qui se passe maintenant, ce soir ou ce week-end. Un projet personnel, gratuit, sans publicité et sans but lucratif. Prototype v0.18.</p>
   <h3>D'où viennent les données</h3>
   <p>Les sorties viennent d'<a href="https://openagenda.com/" target="_blank" rel="noopener">OpenAgenda</a> et de ses agendas partenaires, sous Licence Ouverte 2.0 : la source et la licence sont rappelées sur chaque sortie. Le fond de carte est © les <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs d'OpenStreetMap</a>.</p>
   <p>Les salles de cinéma sont placées sur la carte avec un lien vers leur page Cine35.com : Ma Rennes ne reprend aucun horaire.</p>
   <h3>Vie privée</h3>
   <p>Pas de compte, pas de cookies, pas de statistiques. La météo vient d'<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>, demandée pour Rennes (ou pour votre position si vous l'activez). Votre position n'est jamais demandée sans votre accord : elle reste sur votre appareil pour trier les sorties par distance, et seule la commune est cherchée auprès de la Base Adresse Nationale (adresse.data.gouv.fr). Vos réglages et la dernière liste chargée sont gardés dans votre navigateur pour fonctionner hors ligne. Les services de cartes, d'agendas et de météo voient, comme pour tout site, votre adresse IP.</p>
   <h3>Une erreur, une idée ?</h3>
-  <p><a href="https://github.com/olegrandol/Ma_Rennes/issues" target="_blank" rel="noopener">Signaler un problème ou proposer une amélioration</a> · <a href="https://github.com/olegrandol/Ma_Rennes" target="_blank" rel="noopener">Code source</a></p>
+  <p><a href="https://github.com/olegrandol/Ma_Rennes/issues" target="_blank" rel="noopener">Signaler un problème ou proposer une amélioration</a> · <a href="https://github.com/olegrandol/Ma_Rennes" target="_blank" rel="noopener">Code source</a> · <a href="mailto:olegrand.apps@gmail.com">olegrand.apps@gmail.com</a></p>
   <div class="rang"><button id="btnFermeApropos">Fermer</button></div>
 </dialog>
 
@@ -165,5 +160,6 @@
 <script src="config.js"></script>
 <script src="cinemas.js"></script>
 <script src="app.js"></script>
+<script data-goatcounter="https://ma-rennes.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

@@ -756,3 +756,5 @@ LAND.addEventListener && LAND.addEventListener("change", () => setTimeout(() => 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setCran("peek");
 charger();
+
+if (new URLSearchParams(window.location.search).get("admin") === "1") { const b = document.getElementById("btnReg"); if (b) b.hidden = false; }
