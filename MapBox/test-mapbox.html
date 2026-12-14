@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Mapbox 3D · Ma Rennes</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+<style>
+  html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; }
+  .hud {
+    position: fixed; top: 12px; left: 12px; z-index: 2;
+    display: flex; gap: 8px; background: rgba(255,255,255,.92);
+    padding: 8px 10px; border-radius: 10px; font-family: system-ui, sans-serif;
+    box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  }
+  button {
+    border: 1px solid #1A365D; background: #fff; color: #1A365D;
+    border-radius: 8px; padding: 6px 10px; font-weight: 600; cursor: pointer;
+  }
+  button.actif { background: #1A365D; color: #fff; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <button id="btn2d" class="actif" type="button">Vue 2D</button>
+  <button id="btn3d" type="button">Quartier 3D</button>
+</div>
+<div id="map"></div>
+<script>
+  mapboxgl.accessToken = "pk.eyJ1Ijoib2xlZ3JhbmQtYXBwcyIsImEiOiJjbXhuMm92bnQwMGVuMnpxeHpmcDNsM3J1In0.1oMggK77TVggHtwsaArxeA";
+
+  const map = new mapboxgl.Map({
+    container: "map",
+    style: "mapbox://styles/mapbox/standard",
+    center: [-1.6778, 48.1173],
+    zoom: 13.5,
+    pitch: 0,
+    bearing: 0
+  });
+
+  const btn2d = document.getElementById("btn2d");
+  const btn3d = document.getElementById("btn3d");
+
+  btn2d.addEventListener("click", () => {
+    btn2d.classList.add("actif");
+    btn3d.classList.remove("actif");
+    map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
+  });
+
+  btn3d.addEventListener("click", () => {
+    btn3d.classList.add("actif");
+    btn2d.classList.remove("actif");
+    map.easeTo({
+      zoom: Math.max(map.getZoom(), 15.8),
+      pitch: 58,
+      bearing: -20,
+      duration: 650
+    });
+  });
+</script>
+</body>
+</html>
