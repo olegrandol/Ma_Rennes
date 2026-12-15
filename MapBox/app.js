@@ -56,11 +56,13 @@ const map = new mapboxgl.Map({
 map.addControl(new mapboxgl.NavigationControl({ showCompass: true, showZoom: true }), "top-right");
 
 function ambianceSelonHeure() {
-  const h = Number(new Date().toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
+  const parts = new Intl.DateTimeFormat("fr-FR", {
+    hour: "numeric",
     hour12: false,
     timeZone: "Europe/Paris"
-  }));
+  }).formatToParts(new Date());
+  const hPart = parts.find((p) => p.type === "hour");
+  const h = hPart ? Number(hPart.value) % 24 : new Date().getHours();
   if (h >= 6 && h < 9) return "dawn";
   if (h >= 9 && h < 18) return "day";
   if (h >= 18 && h < 21) return "dusk";
@@ -68,12 +70,16 @@ function ambianceSelonHeure() {
 }
 
 function appliquerEclairageAuto() {
+  const preset = ambianceSelonHeure();
   try {
-    map.setConfigProperty("basemap", "lightPreset", ambianceSelonHeure());
+    if (map.isStyleLoaded()) {
+      map.setConfigProperty("basemap", "lightPreset", preset);
+    }
   } catch (e) {}
 }
 
 map.on("style.load", appliquerEclairageAuto);
+map.on("load", appliquerEclairageAuto);
 setInterval(appliquerEclairageAuto, 15 * 60000);
 
 let marqueurPos = null;
@@ -802,7 +808,9 @@ function majCompteurSoir() {
   b.innerHTML = "Ce soir" + (n ? ` <span class="n">${n}</span>` : "");
 }
 function accueil() {
-  const h = +new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", hour12: false, timeZone: TZ }) % 24;
+  const parts = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hour12: false, timeZone: TZ }).formatToParts(new Date());
+  const hPart = parts.find((p) => p.type === "hour");
+  const h = hPart ? Number(hPart.value) % 24 : new Date().getHours();
   return h < 6 ? "Une nuit tranquille à Rennes ?" : h < 12 ? "Que faire ce matin à Rennes ?" : h < 18 ? "Que faire cet après-midi à Rennes ?" : "Que faire ce soir à Rennes ?";
 }
 
