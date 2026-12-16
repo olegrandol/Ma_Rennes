@@ -6,5 +6,5 @@ window.MA_RENNES_CONFIG = {
   agendas: ["20500020", "85912354", "70212900", "43630168"],
   ville: "",
   mapboxToken: "pk.eyJ1Ijoib2xlZ3JhbmQtYXBwcyIsImEiOiJjbXhuMm92bnQwMGVuMnpxeHpmcDNsM3J1In0.1oMggK77TVggHtwsaArxeA",
-  mapboxStyle: "mapbox://styles/mapbox/standard"
+  mapboxStyle: "mapbox://styles/olegrand-apps/cmxpydg5g005f01r3hab175gq"
 };
