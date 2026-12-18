@@ -28,6 +28,7 @@ window.MA_RENNES_CONFIG = {
 
   // Couleurs de la carte. "" = couleur d'origine du style. Format : "#rrggbb", "rgb(…)" ou "rgba(…)".
   // Exemple de palette : colorWater "#9cc9e3", colorGreenspace "#bfd9a3", colorLand "#f4f0e8", colorRoads "#ffffff", colorBuildings "#e8dcc8".
+
   carteCouleurs: {
     colorLand: "#d1cca8",                // terrains
     colorWater: "#445f5c",               // eau (Vilaine, canal…)
@@ -50,7 +51,7 @@ window.MA_RENNES_CONFIG = {
   // Les ombres se voient surtout en inclinant la carte (bouton 3D), avec show3dObjects: true et un éclairage de jour.
   // Intensités et force des ombres : de 0 à 1. Couleurs : "#rrggbb".
   carteLumiere: {
-    activer: true,
+    activer: false,
     ambiante: { couleur: "#ffffff", intensite: 0.4 },
     directionnelle: {
       couleur: "#ffffff",

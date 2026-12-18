@@ -105,13 +105,39 @@ function positionSolaire(date, lat = RENNES[0], lon = RENNES[1]) {
   return { azimut: (azimut + 360) % 360, hauteur };
 }
 // Lumière et ombres personnalisées (config.js > carteLumiere). Facultatif : désactivé tant que "activer" vaut false.
-function appliquerLumiere() {
+const MODULATEURS_PRESET = {
+  dawn:  { ambianteCouleur: "#ffd6b0", ambianteMult: 0.85, soleilCouleur: "#ffb37a", soleilMult: 0.70 },
+  day:   { ambianteCouleur: "#ffffff", ambianteMult: 1.00, soleilCouleur: "#ffffff", soleilMult: 1.00 },
+  dusk:  { ambianteCouleur: "#c79ad6", ambianteMult: 0.65, soleilCouleur: "#ff8c5a", soleilMult: 0.45 },
+  night: { ambianteCouleur: "#3b5284", ambianteMult: 0.35, soleilCouleur: "#000000", soleilMult: 0.00 }
+};
+
+function teinterHex(hexBase, hexMod, facteur) {
+  if (!couleurOk(hexBase)) return hexMod;
+  const parse = (h) => {
+    const c = h.replace("#", "");
+    const full = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  };
+  const [r1, g1, b1] = parse(hexBase);
+  const [r2, g2, b2] = parse(hexMod);
+  const mix = (a, b) => Math.round(a * (1 - facteur) + b * facteur);
+  return `#${[mix(r1, r2), mix(g1, g2), mix(b1, b2)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function appliquerLumiere(presetCourant) {
   const L = CONFIG.carteLumiere || {};
-  if (!carteDispo || !L.activer) return;
+  if (!carteDispo) return;
   if (typeof map.setLights !== "function") { console.warn("Lumière : map.setLights indisponible dans cette version de Mapbox GL JS."); return; }
+  const preset = PRESETS.includes(presetCourant) ? presetCourant : presetChoisi();
+  // En dusk et night, on laisse l'éclairage natif du style Standard piloter le ciel et l'ambiance.
+  if (!L.activer || preset === "dusk" || preset === "night") {
+    try { map.setLights([]); } catch (e) {}
+    return;
+  }
   const n = (v, def, min, max) => { v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def; };
   const A = L.ambiante || {}, D = L.directionnelle || {};
-  const preset = presetChoisi();
+  const mod = MODULATEURS_PRESET[preset] || MODULATEURS_PRESET.day;
   const dynamique = L.dynamique !== false && D.dynamique !== false;
   let azimut = n(D.azimut, 210, 0, 360);
   let hauteur = n(D.hauteur, 30, 0, 90);
@@ -120,14 +146,17 @@ function appliquerLumiere() {
     azimut = sol.azimut;
     hauteur = sol.hauteur > 0 ? Math.max(6, Math.min(75, sol.hauteur)) : Math.max(4, hauteur);
   }
-  const ombresActives = preset === "night" ? false : (D.ombres !== false);
-  const intensiteSoleil = preset === "night" ? 0 : n(D.intensite, 0.75, 0, 1);
+  const coulAmbiante = couleurOk(A.couleur) ? teinterHex(A.couleur.trim(), mod.ambianteCouleur, 0.35) : mod.ambianteCouleur;
+  const coulSoleil = couleurOk(D.couleur) ? teinterHex(D.couleur.trim(), mod.soleilCouleur, 0.35) : mod.soleilCouleur;
+  const intensiteAmbiante = Math.min(1, Math.max(0, n(A.intensite, 0.5, 0, 1) * mod.ambianteMult));
+  const intensiteSoleil = Math.min(1, Math.max(0, n(D.intensite, 0.75, 0, 1) * mod.soleilMult));
+  const ombresActives = D.ombres !== false;
   try {
     map.setLights([
       { id: "mr-ambiante", type: "ambient",
-        properties: { color: couleurOk(A.couleur) ? A.couleur.trim() : "#ffffff", intensity: n(A.intensite, 0.5, 0, 1) } },
+        properties: { color: coulAmbiante, intensity: intensiteAmbiante } },
       { id: "mr-soleil", type: "directional",
-        properties: { color: couleurOk(D.couleur) ? D.couleur.trim() : "#ffffff", intensity: intensiteSoleil,
+        properties: { color: coulSoleil, intensity: intensiteSoleil,
                       direction: [azimut, hauteur],
                       "cast-shadows": ombresActives, "shadow-intensity": n(D.forceOmbres, 1, 0, 1) } }
     ]);
@@ -135,8 +164,14 @@ function appliquerLumiere() {
 }
 function appliquerConfigCarte() {
   if (!carteDispo) return;
-  Object.entries(configCarte()).forEach(([k, v]) => { try { map.setConfigProperty("basemap", k, v); } catch (e) {} });
-  appliquerLumiere();
+  const cfg = configCarte();
+  const estSombre = cfg.lightPreset === "dusk" || cfg.lightPreset === "night";
+  const clesCouleurs = new Set(Object.keys(CONFIG.carteCouleurs || {}));
+  Object.entries(cfg).forEach(([k, v]) => {
+    if (estSombre && clesCouleurs.has(k)) return;
+    try { map.setConfigProperty("basemap", k, v); } catch (e) {}
+  });
+  appliquerLumiere(cfg.lightPreset);
 }
 
 let map;
@@ -178,19 +213,33 @@ function ambianceSelonHeure() {
   return "night";
 }
 
-function appliquerEclairageAuto() {
+let dernierPresetApplique = null;
+
+function appliquerEclairageAuto(forcer = false) {
   const preset = presetChoisi();
   try {
-    if (map.isStyleLoaded()) {
+    if (!map.isStyleLoaded()) return;
+    if (forcer || preset !== dernierPresetApplique) {
       map.setConfigProperty("basemap", "lightPreset", preset);
-      appliquerLumiere();   // un changement de preset peut remettre la lumière d'origine
+      dernierPresetApplique = preset;
     }
-  } catch (e) {}
+    appliquerLumiere(preset);
+  } catch (e) { console.warn("Éclairage auto ignoré :", e); }
 }
 
-map.on("style.load", () => { appliquerConfigCarte(); appliquerEclairageAuto(); });
-map.on("load", appliquerEclairageAuto);
-setInterval(appliquerEclairageAuto, 15 * 60000);
+map.on("style.load", () => { appliquerConfigCarte(); appliquerEclairageAuto(true); });
+map.on("load", () => appliquerEclairageAuto(true));
+(function planifierSynchroEclairage() {
+  const now = new Date();
+  const msProchaineMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+  setTimeout(() => {
+    appliquerEclairageAuto();
+    setInterval(appliquerEclairageAuto, 60 * 1000);
+  }, msProchaineMinute);
+})();
+
+
+
 
 let marqueurPos = null;
 let derniereEmprisePts = [];
