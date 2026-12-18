@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <style>
+    .navy-stroke { fill: none; stroke: #1A365D; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .red-stroke { fill: none; stroke: #C53030; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+    <circle cx="16" cy="17" r="9" class="navy-stroke" />
+    <line x1="16" y1="5" x2="16" y2="8" class="red-stroke" />
+    <path class="red-stroke" d="M16 12v5l3.5 2" />
+  
+</svg>

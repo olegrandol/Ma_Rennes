@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 42" width="34" height="42">
+  <style>
+    .cream { fill: #F7F4EF; }
+    .navy { fill: #1A365D; }
+  </style>
+    <path class="navy" d="M17 0C7.6 0 0 7.6 0 17c0 11.8 17 25 17 25s17-13.2 17-25C34 7.6 26.4 0 17 0z" />
+    <circle cx="17" cy="16" r="11" class="cream" />
+    <circle cx="17" cy="16" r="4" class="navy" />
+  
+</svg>

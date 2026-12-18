@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <style>
+    .navy { fill: #1A365D; }
+    .red { fill: #C53030; }
+  </style>
+    <circle cx="17" cy="19" r="14" class="navy" />
+    <circle cx="28" cy="9" r="6.5" class="red" />
+    <text x="17" y="23" font-family="sans-serif" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">+5</text>
+  
+</svg>

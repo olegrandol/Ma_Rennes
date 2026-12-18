@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <style>
+    .navy { fill: #1A365D; }
+  </style>
+    <circle cx="18" cy="18" r="16" fill="#C53030" fill-opacity="0.16" />
+    <circle cx="18" cy="18" r="11" fill="#4A6B82" fill-opacity="0.28" />
+    <circle cx="18" cy="18" r="6.5" class="navy" stroke="#FFFFFF" stroke-width="2" />
+  
+</svg>

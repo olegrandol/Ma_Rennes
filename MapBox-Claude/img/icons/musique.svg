@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <style>
+    .cream { fill: #F7F4EF; }
+    .navy { fill: #1A365D; }
+    .red { fill: #C53030; }
+    .red-stroke { fill: none; stroke: #C53030; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+    <circle cx="16" cy="16" r="15" class="cream" />
+    <path class="navy" d="M21 7v12.5a4 4 0 1 1-1.8-3.3V10.8l-7.4 1.8v9.9a4 4 0 1 1-1.8-3.3V9.6L21 7z" />
+    <circle cx="24.5" cy="9.5" r="2.2" class="red" />
+    <path class="red-stroke" d="M24.5 9.5V5.5l2.5 1" />
+  
+</svg>
