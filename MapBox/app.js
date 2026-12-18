@@ -43,17 +43,126 @@ const colonneFixe = () => PC.matches || LAND.matches;
 let recherche = "", gratuitSeul = false;
 let vue3D = false;
 
-mapboxgl.accessToken = CONFIG.mapboxToken || "";
-const map = new mapboxgl.Map({
-  container: "map",
-  style: CONFIG.mapboxStyle || "mapbox://styles/mapbox/standard",
-  center: RENNES_LNG_LAT,
-  zoom: 13,
-  pitch: 0,
-  bearing: 0,
-  attributionControl: true
-});
-map.addControl(new mapboxgl.NavigationControl({ showCompass: true, showZoom: true }), "top-right");
+// La carte est facultative : sans jeton Mapbox, hors ligne ou sans WebGL, la liste continue de fonctionner.
+let carteDispo = false;
+const carteAbsente = () => {
+  const noop = () => {};
+  return { on: noop, addControl: noop, isStyleLoaded: () => false, setConfigProperty: noop, easeTo: noop, fitBounds: noop,
+    getZoom: () => 13, getPitch: () => 0, project: () => ({ x: 0, y: 0 }), unproject: () => ({ lng: 0, lat: 0 }), resize: noop };
+};
+function signalerCarte(msg) {
+  document.body.classList.add("sans-carte");
+  const m = $("map"); if (m && !m.querySelector("canvas")) m.textContent = msg;
+  const b3 = $("btn3d"); if (b3) b3.hidden = true;
+}
+// Réglages et couleurs de la carte, lus dans config.js (carteReglages, carteCouleurs).
+const PRESETS = ["dawn", "day", "dusk", "night"];
+function presetChoisi() {
+  const p = (CONFIG.carteReglages || {}).lightPreset;
+  return PRESETS.includes(p) ? p : ambianceSelonHeure();
+}
+function configCarte() {
+  const cfg = {};
+  const ajoute = (k, v) => {
+    const val = typeof v === "string" ? v.trim() : v;
+    if (/^[A-Za-z0-9]+$/.test(k) && val !== "" && val != null) cfg[k] = val;
+  };
+  Object.entries(CONFIG.carteReglages || {}).forEach(([k, v]) => { if (k !== "lightPreset") ajoute(k, v); });
+  Object.entries(CONFIG.carteCouleurs || {}).forEach(([k, v]) => { if (typeof v === "string") ajoute(k, v); });
+  if (cfg.colorPointOfInterestLabels) cfg.colorModePointOfInterestLabels = "single";
+  cfg.lightPreset = presetChoisi();
+  return cfg;
+}
+// Calcul solaire approché pour Rennes (Europe/Paris) afin de faire évoluer l'azimut et la hauteur des ombres.
+function positionSolaire(date, lat = RENNES[0], lon = RENNES[1]) {
+  const p = {};
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris", hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric"
+  }).formatToParts(date).forEach((x) => { p[x.type] = Number(x.value); });
+  const heureLocale = (p.hour || 0) + (p.minute || 0) / 60;
+  const debutAnnee = Date.UTC(p.year, 0, 0);
+  const jourCourant = Date.UTC(p.year, (p.month || 1) - 1, p.day || 1);
+  const doy = Math.max(1, Math.min(366, Math.round((jourCourant - debutAnnee) / 86400000)));
+  const offsetHeures = -decalageParis(date) / 3600000;
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const gamma = (2 * Math.PI / 365) * (doy - 1 + (heureLocale - 12) / 24);
+  const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+    - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+    - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+    - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+  const tst = heureLocale * 60 + eqTime + 4 * lon - 60 * offsetHeures;
+  const ha = (tst / 4 - 180) * rad;
+  const latR = lat * rad;
+  const cosZen = Math.max(-1, Math.min(1, Math.sin(latR) * Math.sin(decl) + Math.cos(latR) * Math.cos(decl) * Math.cos(ha)));
+  const zen = Math.acos(cosZen);
+  const hauteur = 90 - zen * deg;
+  const sinZen = Math.sin(zen) || 1e-6;
+  const cosAz = Math.max(-1, Math.min(1, (Math.sin(decl) - Math.sin(latR) * cosZen) / (Math.cos(latR) * sinZen)));
+  let azimut = Math.acos(cosAz) * deg;
+  if (ha > 0) azimut = 360 - azimut;
+  return { azimut: (azimut + 360) % 360, hauteur };
+}
+// Lumière et ombres personnalisées (config.js > carteLumiere). Facultatif : désactivé tant que "activer" vaut false.
+function appliquerLumiere() {
+  const L = CONFIG.carteLumiere || {};
+  if (!carteDispo || !L.activer) return;
+  if (typeof map.setLights !== "function") { console.warn("Lumière : map.setLights indisponible dans cette version de Mapbox GL JS."); return; }
+  const n = (v, def, min, max) => { v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def; };
+  const A = L.ambiante || {}, D = L.directionnelle || {};
+  const preset = presetChoisi();
+  const dynamique = L.dynamique !== false && D.dynamique !== false;
+  let azimut = n(D.azimut, 210, 0, 360);
+  let hauteur = n(D.hauteur, 30, 0, 90);
+  if (dynamique) {
+    const sol = positionSolaire(new Date(), RENNES[0], RENNES[1]);
+    azimut = sol.azimut;
+    hauteur = sol.hauteur > 0 ? Math.max(6, Math.min(75, sol.hauteur)) : Math.max(4, hauteur);
+  }
+  const ombresActives = preset === "night" ? false : (D.ombres !== false);
+  const intensiteSoleil = preset === "night" ? 0 : n(D.intensite, 0.75, 0, 1);
+  try {
+    map.setLights([
+      { id: "mr-ambiante", type: "ambient",
+        properties: { color: couleurOk(A.couleur) ? A.couleur.trim() : "#ffffff", intensity: n(A.intensite, 0.5, 0, 1) } },
+      { id: "mr-soleil", type: "directional",
+        properties: { color: couleurOk(D.couleur) ? D.couleur.trim() : "#ffffff", intensity: intensiteSoleil,
+                      direction: [azimut, hauteur],
+                      "cast-shadows": ombresActives, "shadow-intensity": n(D.forceOmbres, 1, 0, 1) } }
+    ]);
+  } catch (e) { console.warn("Lumière personnalisée refusée par Mapbox :", e); }
+}
+function appliquerConfigCarte() {
+  if (!carteDispo) return;
+  Object.entries(configCarte()).forEach(([k, v]) => { try { map.setConfigProperty("basemap", k, v); } catch (e) {} });
+  appliquerLumiere();
+}
+
+let map;
+try {
+  if (typeof mapboxgl === "undefined") throw new Error("Carte indisponible (hors ligne ?). La liste reste utilisable.");
+  if (!CONFIG.mapboxToken) throw new Error("Carte indisponible : jeton Mapbox manquant dans config.js.");
+  mapboxgl.accessToken = CONFIG.mapboxToken;
+  map = new mapboxgl.Map({
+    container: "map",
+    style: CONFIG.mapboxStyle || "mapbox://styles/mapbox/standard",
+    center: RENNES_LNG_LAT,
+    zoom: 13,
+    pitch: 0,
+    bearing: 0,
+    attributionControl: true,
+    config: { basemap: configCarte() }
+  });
+  map.addControl(new mapboxgl.NavigationControl({ showCompass: true, showZoom: true }), "top-right");
+  carteDispo = true;
+  map.on("error", (e) => {
+    const st = e && e.error && e.error.status, url = String((e && e.error && e.error.url) || "");
+    if (st === 401 || st === 403) signalerCarte("Carte indisponible : jeton Mapbox refusé (ou style privé non autorisé).");
+    else if (st === 404 && url.includes("/styles/v1/")) signalerCarte("Style Mapbox introuvable : vérifiez mapboxStyle dans config.js (style publié dans Studio ?).");
+    else console.warn("Mapbox :", e && e.error);
+  });
+} catch (e) { map = carteAbsente(); signalerCarte(e.message || "Carte indisponible."); }
 
 function ambianceSelonHeure() {
   const parts = new Intl.DateTimeFormat("fr-FR", {
@@ -70,15 +179,16 @@ function ambianceSelonHeure() {
 }
 
 function appliquerEclairageAuto() {
-  const preset = ambianceSelonHeure();
+  const preset = presetChoisi();
   try {
     if (map.isStyleLoaded()) {
       map.setConfigProperty("basemap", "lightPreset", preset);
+      appliquerLumiere();   // un changement de preset peut remettre la lumière d'origine
     }
   } catch (e) {}
 }
 
-map.on("style.load", appliquerEclairageAuto);
+map.on("style.load", () => { appliquerConfigCarte(); appliquerEclairageAuto(); });
 map.on("load", appliquerEclairageAuto);
 setInterval(appliquerEclairageAuto, 15 * 60000);
 
@@ -91,6 +201,7 @@ function viderMarqueurs() {
 }
 
 function ajouterMarqueur(cle, lat, lon, html, extra = {}) {
+  if (!carteDispo) return;
   const wrap = document.createElement("div");
   wrap.innerHTML = html;
   const pin = wrap.firstElementChild;
@@ -105,7 +216,7 @@ function ajouterMarqueur(cle, lat, lon, html, extra = {}) {
 
 function ajusterEmprise(pts) {
   derniereEmprisePts = pts.slice();
-  if (!pts.length) return;
+  if (!carteDispo || !pts.length) return;
   if (pts.length === 1) {
     map.easeTo({ center: [pts[0][1], pts[0][0]], zoom: Math.min(map.getZoom() || 14, 15), duration: 400 });
     return;
@@ -173,17 +284,28 @@ const THEMES = [
   ["🌳", "Nature",    "#5e8c2f", /nature|balade|jardin|environnement|biodiversit|plantes|potager|oiseaux/],
 ];
 const AUTRE = { ico: "📍", nom: "Autre", col: "#6b7683" };
-const ICONES = { "Musique": "musique", "Cinéma": "cinema", "Spectacle": "spectacle", "Expo": "expo", "Enfants": "enfants", "Sport": "sport",
-  "Lecture": "lecture", "Rencontre": "rencontres", "Fête": "fete", "Nature": "nature", "Gastronomie": "gastronomie", "Patrimoine": "patrimoine", "Autre": "infos" };
+// Couleurs des épingles : modifiables dans config.js (couleursPins). Valeurs contrôlées car injectées dans un attribut style.
+const couleurOk = (c) => typeof c === "string" && /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/deg]+\))$/i.test(c.trim());
+const COUL_PINS = CONFIG.couleursPins || {};
+THEMES.forEach((t) => { if (couleurOk(COUL_PINS[t[1]])) t[2] = COUL_PINS[t[1]].trim(); });
+if (couleurOk(COUL_PINS.Autre)) AUTRE.col = COUL_PINS.Autre.trim();
+const COULEUR_SALLE = couleurOk(COUL_PINS.Salle) ? COUL_PINS.Salle.trim() : "#1A365D";
+const ICONES = {
+  "Musique": "musique", "Cinéma": "cinema", "Spectacle": "spectacle", "Expo": "expo",
+  "Enfants": "enfants", "Sport": "sport", "Lecture": "lecture", "Rencontre": "rencontres",
+  "Fête": "fete", "Nature": "nature", "Gastronomie": "gastronomie", "Patrimoine": "patrimoine",
+  "Autre": "infos"
+};
 function icone(nom, cls) {
   const f = ICONES[nom] || nom;
   return `<img class="${cls || "ic"}" src="img/icons/${f}.webp" alt="" width="96" height="96" decoding="async">`;
 }
 function theme(ev) {
+  if (ev._th) return ev._th;
   const kw = Array.isArray(ev.keywords) ? ev.keywords.join(" ") : texte(ev.keywords);
   const base = norm(texte(ev.title) + " " + kw + " " + texte(ev.description));
-  for (const [ico, nom, col, re] of THEMES) if (re.test(base)) return { ico, nom, col };
-  return AUTRE;
+  for (const [ico, nom, col, re] of THEMES) if (re.test(base)) return (ev._th = { ico, nom, col });
+  return (ev._th = AUTRE);
 }
 
 // ---------- Utilitaires ----------
@@ -202,25 +324,44 @@ function urlSure(u) {
 const heure = (iso) => dt(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
 const jourCourt = (iso) => dt(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: TZ });
 const jourLong = (iso) => dt(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: TZ });
+// Jours et heures calculés en Europe/Paris quel que soit le fuseau de l'appareil, et sans erreur les jours de changement d'heure.
+function decalageParis(date) {
+  const p = {};
+  new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
+    .formatToParts(date).forEach((x) => { p[x.type] = Number(x.value); });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(date.getTime() / 1000) * 1000;
+}
+function instantParis(y, m, d, h = 0, mi = 0) {   // m : 1-12 ; d peut déborder du mois
+  const approx = Date.UTC(y, m - 1, d, h, mi);
+  let t = approx - decalageParis(new Date(approx));
+  t = approx - decalageParis(new Date(t));
+  return new Date(t);
+}
+function ymdParis(date) {
+  const p = {};
+  new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric" })
+    .formatToParts(date).forEach((x) => { p[x.type] = Number(x.value); });
+  return { y: p.year, m: p.month, d: p.day, dow: new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() };
+}
 function fenetre(p) {
   const now = new Date();
-  const debut = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const fin = new Date(debut.getTime() + 24 * 3600e3 - 1);
-  if (p === "jour") return [now, fin];
-  if (p === "soir") { const s = new Date(debut.getTime() + 18 * 3600e3); return [now > s ? now : s, fin]; }
+  const { y, m, d, dow } = ymdParis(now);
+  const jour = (n) => instantParis(y, m, d + n);
+  const finJour = new Date(jour(1) - 1);
+  if (p === "jour") return [now, finJour];
+  if (p === "soir") { const s = instantParis(y, m, d, 18); return [now > s ? now : s, finJour]; }
   if (p === "weekend") {
-    const j = debut.getDay(), versSam = j === 6 ? 0 : j === 0 ? -1 : 6 - j;
-    const sam = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + versSam);
-    const finDim = new Date(sam.getFullYear(), sam.getMonth(), sam.getDate() + 2) - 1;
-    return [now > sam ? now : sam, new Date(finDim)];
+    const versSam = dow === 6 ? 0 : dow === 0 ? -1 : 6 - dow;
+    const sam = jour(versSam);
+    return [now > sam ? now : sam, new Date(jour(versSam + 2) - 1)];
   }
-  if (p === "mois") return [now, new Date(debut.getTime() + 30 * 24 * 3600e3 - 1)];
+  if (p === "mois") return [now, new Date(jour(30) - 1)];
   if (p === "date" && jourChoisi) {
-    const [y, m, d] = jourChoisi.split("-").map(Number);
-    const a = new Date(y, m - 1, d);
-    return [a < now ? now : a, new Date(a.getTime() + 24 * 3600e3 - 1)];
+    const [yy, mm, dd] = jourChoisi.split("-").map(Number);
+    const a = instantParis(yy, mm, dd);
+    return [a < now ? now : a, new Date(instantParis(yy, mm, dd + 1) - 1)];
   }
-  return [now, new Date(debut.getTime() + 7 * 24 * 3600e3 - 1)];
+  return [now, new Date(jour(7) - 1)];
 }
 function titreDe(p) {
   if (p === "date" && jourChoisi) {
@@ -269,9 +410,10 @@ function distKm(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+const posProche = () => !!pos && distKm(pos, RENNES) <= 40;   // au-delà, on garde la carte sur Rennes
 const fmtDist = (k) => k < 1 ? Math.round(k * 10) * 100 + " m" : k.toFixed(1).replace(".", ",") + " km";
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
-const esc = (s) => { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- Panneau coulissant ----------
 const panneau = $("panneau");
@@ -323,6 +465,13 @@ async function appel(chemin, params) {
   if (!r.ok) throw new Error("Erreur du service (" + r.status + ")");
   return r.json();
 }
+const numOuNaN = (v) => typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
+function nettoyerLieu(ev) {
+  const loc = ev.location; if (!loc) return;
+  const lat = numOuNaN(loc.latitude), lon = numOuNaN(loc.longitude);
+  const bon = Number.isFinite(lat) && Number.isFinite(lon) && lat >= 41 && lat <= 52 && lon >= -6 && lon <= 10;
+  loc.latitude = bon ? lat : undefined; loc.longitude = bon ? lon : undefined;
+}
 async function lireAgenda(uid) {
   const params = {
     "relative[]": ["current", "upcoming"],
@@ -337,7 +486,7 @@ async function lireAgenda(uid) {
     if (!d.after || !(d.events || []).length) break;
     params["after[]"] = d.after;
   }
-  tous.forEach(e => { e._agenda = uid; });
+  tous.forEach(e => { e._agenda = uid; nettoyerLieu(e); });
   return tous;
 }
 const empreinte = () => reg.uids.join(",") + "|" + reg.ville;
@@ -369,24 +518,49 @@ function lireCache() {
 let note = "";
 const quand = (t) => new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+let dateDonnees = null;
 async function charger() {
   if (!reg.cle || !reg.uids.length) { evenements = []; note = ""; afficher(); return; }
   const cache = lireCache();
-  if (cache && !evenements.length) { evenements = cache.events; note = "mise à jour…"; afficher(); }
+  if (cache && !evenements.length) { evenements = cache.events; dateDonnees = cache.t; note = "mise à jour…"; afficher(); }
   else if (!evenements.length) $("compte").textContent = "Chargement…";
-  try {
-    evenements = (await Promise.all(reg.uids.map(lireAgenda))).flat();
-    note = ""; sauverCache(); afficher();
-  } catch (e) {
-    if (evenements.length) { note = "hors ligne · données du " + quand((cache && cache.t) || Date.now()); afficher(); return; }
+  const uids = reg.uids;
+  const res = await Promise.allSettled(uids.map(lireAgenda));
+  const echecs = new Set(uids.filter((_, k) => res[k].status === "rejected"));
+  if (echecs.size === uids.length) {
+    if (evenements.length) { note = "hors ligne · données du " + quand(dateDonnees || Date.now()); afficher(); return; }
     $("liste").innerHTML = "";
-    $("liste").appendChild(el("div", "vide", `<b>Chargement impossible</b>${esc(e.message)}.`));
+    $("liste").appendChild(el("div", "vide", `<b>Chargement impossible</b>${esc(res[0].reason && res[0].reason.message)}.`));
     const b = el("button", null, "Réessayer"); b.onclick = charger; $("liste").lastChild.appendChild(b);
     $("compte").textContent = "";
+    return;
   }
+  const frais = res.flatMap(r => r.status === "fulfilled" ? r.value : []);
+  if (echecs.size) {
+    const anciens = (cache ? cache.events : evenements).filter(e => echecs.has(e._agenda));
+    evenements = frais.concat(anciens);
+    note = echecs.size + (echecs.size > 1 ? " agendas indisponibles" : " agenda indisponible");
+  } else {
+    evenements = frais; note = ""; dateDonnees = Date.now(); sauverCache();
+  }
+  afficher();
 }
 
 // ---------- Affichage ----------
+function majBoutonThemes() {
+  const tiroir = $("tiroirThemes");
+  const btn = $("btnThemes");
+  const badge = $("nbThemesActifs");
+  const reset = $("btnResetThemes");
+  if (!btn) return;
+  const nb = themesActifs.size + (gratuitSeul ? 1 : 0);
+  const ouvert = tiroir ? tiroir.classList.contains("ouvert") : ($("chips")?.classList.contains("ouvert") || false);
+  btn.setAttribute("aria-expanded", String(ouvert));
+  btn.classList.toggle("has-filtres", nb > 0);
+  if (badge) { badge.textContent = String(nb); badge.hidden = nb === 0; }
+  if (reset) reset.hidden = nb === 0;
+}
+
 function construire(p = periode) {
   const fen = fenetre(p), vus = new Set(), items = [];
   for (const ev of evenements) {
@@ -423,6 +597,7 @@ function afficher() {
   if (nbGratuit) {
     const g = el("button", "chip gratuit" + (gratuitSeul ? " actif" : ""), `${icone("gratuit", "ic ic-tag")} Gratuit <b>${nbGratuit}</b>`);
     g.title = "Sorties annoncées gratuites ou en entrée libre";
+    g.setAttribute("aria-pressed", String(gratuitSeul));
     g.onclick = () => { gratuitSeul = !gratuitSeul; afficher(); };
     chips.appendChild(g);
   }
@@ -430,9 +605,11 @@ function afficher() {
     const n = comptes.get(th.nom), salles = th.nom === "Cinéma" && CINES.length;
     if (!n && !salles) return;
     const b = el("button", "chip" + (themesActifs.has(th.nom) ? " actif" : ""), `${icone(th.nom)} ${th.nom} <b>${n || CINES.length + " salles"}</b>`);
+    b.setAttribute("aria-pressed", String(themesActifs.has(th.nom)));
     b.onclick = () => { themesActifs.has(th.nom) ? themesActifs.delete(th.nom) : themesActifs.add(th.nom); afficher(); };
     chips.appendChild(b);
   });
+  majBoutonThemes();
 
   let items = themesActifs.size ? tous.filter(i => themesActifs.has(i.th.nom)) : tous;
   const parHeure = (a, b) => dt(a.t.begin) - dt(b.t.begin);
@@ -454,7 +631,7 @@ function afficher() {
       i.cle,
       lieu.latitude,
       lieu.longitude,
-      `<div class="pin${i.cle === selection ? " sel" : ""}" style="--c:${th.col}"><span>${icone(th.nom, "ic-pin")}</span></div>`
+      `<div class="pin${i.cle === selection ? " sel" : ""}" style="--c:${th.col}"><div class="pin-interne"><span>${icone(th.nom, "ic-pin")}</span></div></div>`
     );
     pts.push([lieu.latitude, lieu.longitude]);
   });
@@ -465,12 +642,12 @@ function afficher() {
       cle,
       c.lat,
       c.lon,
-      `<div class="pin salle${cle === selection ? " sel" : ""}" style="--c:#1A365D"><span>${icone("cinema", "ic-pin")}</span></div>`,
+      `<div class="pin salle${cle === selection ? " sel" : ""}" style="--c:${COULEUR_SALLE}"><div class="pin-interne"><span>${icone("cinema", "ic-pin")}</span></div></div>`,
       { zIndex: 4 }
     );
     pts.push([c.lat, c.lon]);
   });
-  if (pts.length && !pos && !selection) ajusterEmprise(pts);
+  if (pts.length && !posProche() && !selection) ajusterEmprise(pts);
 
   const liste = $("liste"); liste.innerHTML = "";
   if (!reg.cle || !reg.uids.length) {
@@ -594,20 +771,20 @@ function ligne(i) {
 }
 
 function choisir(cle, opt = {}) {
-  if (selection && marqueurs.has(selection)) marqueurs.get(selection).marker.getElement()?.firstElementChild?.classList.remove("sel");
+  if (selection && marqueurs.has(selection)) marqueurs.get(selection).marker.getElement()?.classList.remove("sel");
   selection = selection === cle && opt.vol ? null : cle;
   document.querySelectorAll(".ligne").forEach(r => r.classList.toggle("sel", r.dataset.cle === selection));
   if (!selection) return;
   const entry = marqueurs.get(selection);
   if (entry) {
-    entry.marker.getElement()?.firstElementChild?.classList.add("sel");
+    entry.marker.getElement()?.classList.add("sel");
     const z = Math.max(map.getZoom() || 13, 15);
     if (colonneFixe()) {
       map.easeTo({ center: entry.lngLat, zoom: z, duration: 400 });
     } else {
       if (cran === "peek" || opt.vol) setCran("half");
       const vis = px()[cran];
-      const haut = $("chips").getBoundingClientRect().bottom;
+      const haut = ($("tiroirThemes") || $("chips")).getBoundingClientRect().bottom;
       const pt = map.project(entry.lngLat);
       const cible = map.unproject([pt.x, pt.y + (vis - haut) / 2]);
       map.easeTo({ center: cible, zoom: z, duration: 400 });
@@ -656,16 +833,32 @@ function ouvrirReg() {
   $("dReg").showModal();
 }
 if ($("btn3d")) $("btn3d").onclick = () => basculer3D();
+if ($("btnThemes")) {
+  $("btnThemes").onclick = () => {
+    const tiroir = $("tiroirThemes") || $("chips");
+    if (!tiroir) return;
+    tiroir.classList.toggle("ouvert");
+    majBoutonThemes();
+  };
+}
+if ($("btnResetThemes")) {
+  $("btnResetThemes").onclick = () => {
+    themesActifs.clear();
+    gratuitSeul = false;
+    afficher();
+  };
+}
 document.querySelectorAll(".periodes button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".periodes button, .periodes .cal").forEach(x => x.classList.remove("actif"));
-  b.classList.add("actif"); periode = b.dataset.p; selection = null; afficher();
+  b.classList.add("actif"); document.querySelectorAll(".periodes button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); periode = b.dataset.p; selection = null; afficher();
 }));
-$("jourChoisi").min = new Date().toISOString().slice(0, 10);
+document.querySelectorAll(".periodes button").forEach(x => x.setAttribute("aria-pressed", String(x.classList.contains("actif"))));
+$("jourChoisi").min = (() => { const { y, m, d } = ymdParis(new Date()); return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; })();
 $("jourChoisi").addEventListener("click", () => { try { $("jourChoisi").showPicker(); } catch (e) {} });
 $("jourChoisi").addEventListener("change", () => {
   if (!$("jourChoisi").value) return;
   jourChoisi = $("jourChoisi").value; periode = "date"; selection = null;
-  document.querySelectorAll(".periodes button").forEach(x => x.classList.remove("actif"));
+  document.querySelectorAll(".periodes button").forEach(x => { x.classList.remove("actif"); x.setAttribute("aria-pressed", "false"); });
   $("cal").classList.add("actif"); afficher();
 });
 function majTri() { $("triHeure").classList.toggle("actif", !triDistance); $("triProche").classList.toggle("actif", triDistance); }
@@ -680,6 +873,7 @@ $("btnFermeDiag").onclick = () => $("dDiag").close();
 $("btnFermeAutres").onclick = () => $("dAutres").close();
 $("btnFermeApropos").onclick = () => $("dApropos").close();
 $("btnApropos").onclick = () => { $("dReg").close(); $("dApropos").showModal(); };
+if ($("btnInfo")) $("btnInfo").onclick = () => $("dApropos").showModal();
 $("btnAutres").onclick = () => { $("dReg").close(); $("dAutres").showModal(); };
 $("btnDiag").onclick = diagnostic;
 $("btnOk").onclick = () => {
@@ -743,7 +937,8 @@ async function chargerMeteo() {
   majPilule();
 }
 async function nomLieu(lat, lon) {
-  const r = await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${lon}&lat=${lat}`);
+  const r = await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${lon.toFixed(3)}&lat=${lat.toFixed(3)}`);
+  if (!r.ok) throw new Error(r.status);
   const f = (await r.json()).features;
   const p = f && f[0] && f[0].properties;
   return (p && (p.district || p.city)) || "Ma position";
@@ -755,9 +950,11 @@ function localiser(silencieux) {
     pos = [p.coords.latitude, p.coords.longitude];
     stock.ecrire(CLE_GEO, "granted"); cacherBanniere();
     if (marqueurPos) { marqueurPos.remove(); marqueurPos = null; }
-    const dot = document.createElement("div");
-    dot.className = "pos-dot";
-    marqueurPos = new mapboxgl.Marker({ element: dot, anchor: "center" }).setLngLat([pos[1], pos[0]]).addTo(map);
+    if (carteDispo) {
+      const dot = document.createElement("div");
+      dot.className = "pos-dot";
+      marqueurPos = new mapboxgl.Marker({ element: dot, anchor: "center" }).setLngLat([pos[1], pos[0]]).addTo(map);
+    }
     $("btnPos").classList.add("actif");
     let label = "Ma position";
     try { label = await nomLieu(pos[0], pos[1]); } catch (e) {}
@@ -767,11 +964,13 @@ function localiser(silencieux) {
     if (err && err.code === 1) stock.ecrire(CLE_GEO, "denied");
     cacherBanniere();
     if (!silencieux) toast("Position indisponible : vérifiez l'autorisation de localisation du navigateur.");
-  }, { enableHighAccuracy: true, timeout: 10000 });
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
 }
 window.addEventListener("marennes:location", (e) => {
   if (!e.detail.auto) { triDistance = true; majTri(); }
-  map.easeTo({ center: [e.detail.lon, e.detail.lat], zoom: 15, duration: 400 });
+  const loin = distKm(RENNES, [e.detail.lat, e.detail.lon]) > 40;
+  if (loin && !e.detail.auto) toast("Vous êtes loin de Rennes : la carte reste centrée sur la ville.");
+  if (!loin) map.easeTo({ center: [e.detail.lon, e.detail.lat], zoom: 15, duration: 400 });
   afficher();
 });
 $("btnPos").onclick = () => localiser(false);
@@ -798,10 +997,15 @@ function passeRecherche(i) {
 function detecteGratuit(ev) {
   const cond = norm(texte(ev.conditions));
   const src = cond || norm(texte(ev.title) + " " + texte(ev.description).slice(0, 300));
-  return /\b(gratuit|gratuite|gratuits|entree libre|acces libre)\b/.test(src) && !/\d\s?(€|eur)/.test(src);
+  return /\b(gratuit|gratuite|gratuits|entree libre|acces libre)\b/.test(src) && !/\d\s?(€|eur)/.test(src) && !/\b(pas|non) (gratuit|gratuite|gratuits|libre)\b/.test(src);
 }
-const estGratuit = (i) => i.ev.gratuit === undefined ? detecteGratuit(i.ev) : !!i.ev.gratuit;
-$("recherche").addEventListener("input", (e) => { recherche = norm(e.target.value); afficher(); });
+const estGratuit = (i) => { const e = i.ev; if (e.gratuit !== undefined) return !!e.gratuit; return e._gr ??= detecteGratuit(e); };
+let minuteurRecherche;
+$("recherche").addEventListener("input", (e) => {
+  const v = norm(e.target.value);
+  clearTimeout(minuteurRecherche);
+  minuteurRecherche = setTimeout(() => { recherche = v; afficher(); }, 220);
+});
 function majCompteurSoir() {
   const b = document.querySelector('.periodes button[data-p="soir"]'); if (!b) return;
   const n = construire("soir").length;
@@ -815,7 +1019,7 @@ function accueil() {
 }
 
 // ---------- Survol carte <-> liste, partage, agenda, toast ----------
-function lueurPin(cle, on) { const entry = marqueurs.get(cle); const elPin = entry && entry.marker.getElement()?.firstElementChild; if (elPin) elPin.classList.toggle("hov", on); }
+function lueurPin(cle, on) { const entry = marqueurs.get(cle); const elPin = entry && entry.marker.getElement(); if (elPin) elPin.classList.toggle("hov", on); }
 function lueurLigne(cle, on) { const r = document.querySelector(`.ligne[data-cle="${CSS.escape(cle)}"]`); r && r.classList.toggle("hov", on); }
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
@@ -862,6 +1066,7 @@ LAND.addEventListener && LAND.addEventListener("change", () => setTimeout(() => 
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setCran("peek");
+majBoutonThemes();
 charger();
 
 if (new URLSearchParams(window.location.search).get("admin") === "1") { const b = document.getElementById("btnReg"); if (b) b.hidden = false; }
